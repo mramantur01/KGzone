@@ -586,12 +586,6 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                     </div>
                   </div>
 
-                  {part.inn && (
-                    <div className="text-right">
-                      <span className="text-[9px] text-neutral-400 block">ИНН КР:</span>
-                      <span className="font-mono text-xs text-amber-300 font-bold">{part.inn}</span>
-                    </div>
-                  )}
                 </div>
 
                 {/* Location and Guide */}

@@ -95,9 +95,10 @@ export const AppRefresh: React.FC = () => {
       setUpdating(true); // «Новая версия — обновляю…»
       window.setTimeout(() => window.location.reload(), 900);
     };
-    const check = async () => {
-      // At most once in 5 s (focus and «back on screen» often come together)
-      if (checking || navigator.onLine === false || Date.now() - lastCheck < 5_000) return;
+    // force: the app came back to the screen — always check then
+    const check = async (force = false) => {
+      // Otherwise at most once in 5 s (focus and «back on screen» often come together)
+      if (checking || navigator.onLine === false || (!force && Date.now() - lastCheck < 5_000)) return;
       checking = true;
       lastCheck = Date.now();
       try {
@@ -108,26 +109,29 @@ export const AppRefresh: React.FC = () => {
         else pending.current = true;
       } finally { checking = false; }
     };
-    const onBack = () => {
+    const onBack = (e?: Event) => {
       if (document.visibilityState === 'hidden') { hiddenAt.current = Date.now(); return; }
       if (pending.current && !typing()) { reloadNow(); return; }
       navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => undefined);
-      check();
+      check(e?.type === 'visibilitychange');
       if (hiddenAt.current && Date.now() - hiddenAt.current > 3 * 60_000) { refreshParts(); refreshCars(); }
     };
-    const onOnline = () => { setOffline(false); check(); };
+    const onOnline = () => { setOffline(false); check(true); };
+    // «pageshow» also comes on the first load (late, after the photos): only the return from memory counts
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) onBack(e); };
+    const onFocus = () => onBack();
     const onOffline = () => setOffline(true);
-    const first = window.setTimeout(check, 3000);
-    const t = window.setInterval(check, 2 * 60_000);
+    const first = window.setTimeout(() => check(), 3000);
+    const t = window.setInterval(() => check(), 2 * 60_000);
     document.addEventListener('visibilitychange', onBack);
-    window.addEventListener('pageshow', onBack); // iPhone: the app is shown again from memory
-    window.addEventListener('focus', onBack);
+    window.addEventListener('pageshow', onShow); // iPhone: the app is shown again from memory
+    window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
       window.clearTimeout(first); window.clearInterval(t);
       document.removeEventListener('visibilitychange', onBack);
-      window.removeEventListener('pageshow', onBack); window.removeEventListener('focus', onBack);
+      window.removeEventListener('pageshow', onShow); window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline);
     };
   }, []);
@@ -167,15 +171,17 @@ export const AppRefresh: React.FC = () => {
       )}
     </>
   );
-  if (!pull && !busy) return nav;
   const ready = pull >= PULL_TO_RELOAD || busy;
+  // Always the same shape, so the «Назад / Вперёд» buttons are not rebuilt in the middle of a swipe
   return (
     <>{nav}
+    {(pull > 0 || busy) && (
     <div className="fixed top-0 inset-x-0 z-[90] flex justify-center pointer-events-none" style={{ transform: `translateY(${busy ? 70 : Math.max(0, pull - 30)}px)` }}>
       <div className={`w-11 h-11 rounded-full shadow-lg flex items-center justify-center ${ready ? 'bg-[#C8102E] text-white' : 'bg-white text-slate-500'}`}>
         <RefreshCw size={20} className={busy ? 'animate-spin' : ''} style={busy ? undefined : { transform: `rotate(${pull * 3}deg)` }} />
       </div>
     </div>
+    )}
     </>
   );
 };

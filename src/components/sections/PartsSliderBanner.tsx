@@ -145,7 +145,7 @@ export const PartsSliderBanner: React.FC<PartsSliderBannerProps> = ({
     {
       id: 3,
       badge: isKg ? 'Сатуучуларга • акысыз' : 'Продавцам • бесплатно',
-      badgeColor: 'bg-amber-950/80 border-amber-600 text-amber-300',
+      badgeColor: 'bg-amber-950/80 border-amber-600 text-amber-700 dark:text-amber-300',
       title: isKg ? (
         <>Тетиктериңизди KGzone’до <br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-red-400">акысыз сатыңыз</span></>
       ) : (

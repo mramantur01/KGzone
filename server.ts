@@ -137,6 +137,16 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
+// Safety headers on every answer (same as vercel.json): the site cannot be shown inside someone else's page
+// (a trick to make people tap buttons without knowing), files are not guessed as another type, links do not leak full addresses
+app.use((_req, res, next) => {
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()');
+  next();
+});
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -1741,7 +1751,8 @@ const partProblem = (p: ReturnType<typeof sanitizePart>) => {
 };
 
 // Public: approved parts only, without moderation details
-const publicPart = ({ moderation, ownerId, viewsByDay, contactsByDay, contactChannels, reservedUntil, noStockReports, favBy, ...part }: any, verified?: Set<string>, ratings?: Map<string, { sum: number; count: number }>, seen?: Map<string, string>, companies?: Set<string>) => {
+// The company INN is never sent to visitors (only the owner and the shop itself see it)
+const publicPart = ({ moderation, ownerId, viewsByDay, contactsByDay, contactChannels, reservedUntil, noStockReports, favBy, inn, ...part }: any, verified?: Set<string>, ratings?: Map<string, { sum: number; count: number }>, seen?: Map<string, string>, companies?: Set<string>) => {
   const r = ownerId ? ratings?.get(ownerId) : undefined;
   return {
     ...part,
@@ -1994,7 +2005,7 @@ const carProblem = (c: ReturnType<typeof sanitizeCar>) => {
   return null;
 };
 
-const publicCar = ({ moderation, ownerId, ...car }: any, verified?: Set<string>) => ({
+const publicCar = ({ moderation, ownerId, inn, ...car }: any, verified?: Set<string>) => ({
   ...car,
   sellerId: ownerId || undefined,
   sellerVerified: Boolean(ownerId && verified?.has(ownerId)),
