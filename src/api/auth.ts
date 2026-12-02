@@ -139,7 +139,17 @@ export interface RegisterInput {
   city: string;
   company?: Partial<CompanyProfile>;
   acceptTerms: boolean;
+  /** Phone check by Telegram: the check id and the 6-digit code the bot sent */
+  checkId?: string;
+  code?: string;
 }
+
+/** Starts the phone check: returns the bot link the person opens in Telegram */
+export const startPhoneCheck = (phone: string) => call<{ checkId: string; url: string }>('/api/auth/phone-check', { method: 'POST', body: JSON.stringify({ phone }) });
+/** Password reset: the bot sends a code (if Telegram is linked), then a new password with that code */
+export const sendResetCode = (login: string) => call<{ message: string }>('/api/auth/forgot/telegram', { method: 'POST', body: JSON.stringify({ login }) });
+export const resetWithCode = (login: string, code: string, password: string) =>
+  withUser(call('/api/auth/forgot/reset', { method: 'POST', body: JSON.stringify({ login, code, password }) }));
 
 export const register = (input: RegisterInput) =>
   withUser(call('/api/auth/register', { method: 'POST', body: JSON.stringify(input) }));

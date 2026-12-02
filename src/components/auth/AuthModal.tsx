@@ -1,7 +1,7 @@
 import { CityOptions } from '../common/CityOptions';
 import React, { useEffect, useState } from 'react';
-import { X, Loader2, User, Building2, Eye, EyeOff, KeyRound } from 'lucide-react';
-import { forgotPassword, login, ownerLogin, register, type AccountType } from '../../api/auth';
+import { X, Loader2, User, Building2, Eye, EyeOff, KeyRound, Send, CheckCircle2 } from 'lucide-react';
+import { login, ownerLogin, register, resetWithCode, sendResetCode, startPhoneCheck, type AccountType } from '../../api/auth';
 
 export { KG_CITIES } from '../../data/regions';
 
@@ -43,6 +43,16 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
   const [legalAddress, setLegalAddress] = useState('');
   const [actualAddress, setActualAddress] = useState('');
   const [agree, setAgree] = useState(false);
+  // Phone check by Telegram (required to sign up)
+  const [checkId, setCheckId] = useState('');
+  const [checkPhone, setCheckPhone] = useState('');
+  const [botUrl, setBotUrl] = useState('');
+  const [code, setCode] = useState('');
+  // Password reset by a Telegram code
+  const [resetLogin, setResetLogin] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
     if (isOpen) { setTab(initialTab); setError(null); setInfo(null); }
@@ -97,6 +107,8 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
     e.preventDefault();
     if (password !== password2) { setError('Пароли не совпадают'); return; }
     if (!agree) { setError('Примите пользовательское соглашение и политику конфиденциальности'); return; }
+    if (!checkId || checkPhone !== phone) { setError('Сначала подтвердите телефон: нажмите «Получить код в Telegram».'); return; }
+    if (code.replace(/\D/g, '').length !== 6) { setError('Введите 6 цифр кода из Telegram'); return; }
     run(() =>
       register({
         accountType,
@@ -106,6 +118,8 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
         password,
         city,
         acceptTerms: agree,
+        checkId,
+        code: code.replace(/\D/g, ''),
         company: accountType === 'legal'
           ? { name: companyName.trim(), inn: inn.trim(), legalAddress: legalAddress.trim(), actualAddress: actualAddress.trim(), contactPerson: name.trim(), contactPhone: phone, contactEmail: email.trim() }
           : undefined,
@@ -113,10 +127,35 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
     );
   };
 
+  // «Получить код в Telegram»: open the bot; it asks to share the number and sends a code
+  const getCode = async () => {
+    setError(null);
+    if (phone.replace(/\D/g, '').length < 9) { setError('Сначала введите телефон'); return; }
+    const win = window.open('', '_blank'); // opened right on the tap, so phones do not block it
+    setBusy(true);
+    try {
+      const r = await startPhoneCheck(phone);
+      setCheckId(r.checkId); setCheckPhone(phone); setBotUrl(r.url); setCode('');
+      // If the phone blocked the new window, the form stays filled in and shows «Открыть бота» below
+      if (win) win.location.href = r.url;
+    } catch (err: any) {
+      win?.close();
+      setError(err?.message || 'Не получилось. Попробуйте ещё раз.');
+    } finally { setBusy(false); }
+  };
+
   const submitForgot = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    try { await forgotPassword(); } catch (err: any) { setInfo(err?.message); }
+    setError(null); setInfo(null);
+    if (!resetSent) {
+      if (!resetLogin.trim()) { setError('Введите телефон или почту'); return; }
+      setBusy(true);
+      try { const r = await sendResetCode(resetLogin.trim()); setInfo(r.message); setResetSent(true); }
+      catch (err: any) { setError(err?.message); } finally { setBusy(false); }
+      return;
+    }
+    if (newPassword.length < 8) { setError('Новый пароль: от 8 символов'); return; }
+    run(() => resetWithCode(resetLogin.trim(), resetCode.replace(/\D/g, ''), newPassword));
   };
 
   const passwordInput = (value: string, set: (v: string) => void, placeholder: string, autoComplete: string) => (
@@ -235,12 +274,30 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
           {tab === 'forgot' && (
             <form onSubmit={submitForgot} className="space-y-3">
               <p className="text-sm text-slate-600">
-                Восстановление по SMS появится после подключения SMS-сервиса. Сейчас пароль может сбросить администратор сайта, проверив, что номер ваш.
+                Введите телефон — бот <b>@KGzone_bot</b> пришлёт вам код в Telegram. Потом введите код и новый пароль.
               </p>
+              <div>
+                <label className={labelCls}>Телефон или почта</label>
+                <input value={resetLogin} onChange={(e) => { setResetLogin(e.target.value); setResetSent(false); }} placeholder="+996 700 123 456" autoComplete="username" className={inputCls} />
+              </div>
+              {resetSent && (
+                <>
+                  <div>
+                    <label className={labelCls}>Код из Telegram</label>
+                    <input value={resetCode} onChange={(e) => setResetCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="6 цифр" autoComplete="one-time-code" className={`${inputCls} font-mono tracking-[0.3em]`} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Новый пароль (не меньше 8 символов)</label>
+                    {passwordInput(newPassword, setNewPassword, 'Новый пароль', 'new-password')}
+                  </div>
+                </>
+              )}
               {info && <p className="text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-700">{info}</p>}
-              <button type="submit" className="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl cursor-pointer">
-                Как восстановить доступ
+              {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+              <button type="submit" disabled={busy} className="w-full py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2">
+                {busy && <Loader2 size={15} className="animate-spin" />}{resetSent ? 'Сменить пароль' : 'Получить код в Telegram'}
               </button>
+              <p className="text-[11px] text-slate-500">Telegram не подключён к аккаунту? Напишите администратору сайта — он поможет восстановить доступ.</p>
               <button type="button" onClick={() => setTab('login')} className="w-full text-xs text-slate-500 hover:text-slate-800 underline cursor-pointer">
                 Назад ко входу
               </button>
@@ -308,6 +365,25 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
                   </select>
                 </div>
               </div>
+              {/* Phone check by Telegram (required) */}
+              <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+                <div className="text-xs font-bold text-sky-900">Подтвердите телефон через Telegram (бесплатно)</div>
+                {checkId && checkPhone === phone ? (
+                  <>
+                    <p className="text-[11px] text-sky-900">В Telegram нажмите <b>«Старт»</b>, потом <b>«📱 Поделиться номером»</b> — бот пришлёт код. Введите его здесь:</p>
+                    <div className="flex gap-2">
+                      <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="6 цифр" autoComplete="one-time-code" aria-label="Код из Telegram" className={`${inputCls} font-mono tracking-[0.3em] bg-white`} />
+                      {code.replace(/\D/g, '').length === 6 && <CheckCircle2 size={22} className="text-emerald-600 self-center shrink-0" />}
+                    </div>
+                    <a href={botUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#229ED9] text-[#fff] text-xs font-black"><Send size={13} />Открыть бота @KGzone_bot</a>
+                  </>
+                ) : (
+                  <button type="button" onClick={getCode} disabled={busy} className="w-full py-2.5 rounded-xl bg-[#229ED9] hover:bg-[#1c8cc2] text-[#fff] text-sm font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60">
+                    <Send size={16} />Получить код в Telegram
+                  </button>
+                )}
+                <p className="text-[10px] text-sky-800">Номер в форме должен совпадать с номером вашего Telegram.</p>
+              </div>
               <div>
                 <label className={labelCls}>Электронная почта</label>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="необязательно" autoComplete="email" maxLength={120} className={inputCls} />
@@ -326,7 +402,6 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
                   Я принимаю <a href="/pravila" target="_blank" rel="noopener" className="underline font-semibold text-slate-800">пользовательское соглашение</a> и <a href="/konfidencialnost" target="_blank" rel="noopener" className="underline font-semibold text-slate-800">политику конфиденциальности</a>, согласен на обработку моих данных.
                 </span>
               </label>
-              <p className="text-[11px] text-slate-500">Подтверждение телефона по SMS появится после подключения SMS-сервиса.</p>
               {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
               <button type="submit" disabled={busy} className="w-full py-3 bg-[#C8102E] hover:bg-[#a60d26] disabled:opacity-60 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 cursor-pointer">
                 {busy && <Loader2 size={16} className="animate-spin" />}

@@ -2494,6 +2494,22 @@ app.post('/api/auth/register', asyncRoute(async (req: Request, res: Response) =>
   if (users.some((u) => u.phone === phone)) return res.status(409).json({ success: false, error: 'Этот телефон уже зарегистрирован. Войдите в аккаунт.' });
   if (email && users.some((u) => u.email === email)) return res.status(409).json({ success: false, error: 'Эта почта уже зарегистрирована' });
 
+  // The phone must be confirmed in Telegram first (whenever the bot is connected)
+  let check: PhoneCheck | null = null;
+  const checkId = str(b.checkId, 40);
+  if (phoneCheckRequired() || checkId) {
+    check = checkId ? await kvGet<PhoneCheck>(phoneCheckKey(checkId)) : null;
+    if (!check || check.exp < Date.now() || check.phone !== phone || !check.code) {
+      return res.status(400).json({ success: false, error: 'Подтвердите телефон: нажмите «Получить код в Telegram» и введите код из сообщения бота.' });
+    }
+    if (check.tries >= 5) return res.status(429).json({ success: false, error: 'Слишком много попыток. Получите новый код.' });
+    if (String(check.code) !== String(b.code || '').replace(/\D/g, '')) {
+      await kvSet(phoneCheckKey(checkId), { ...check, tries: check.tries + 1 });
+      return res.status(400).json({ success: false, error: 'Код неверный. Проверьте сообщение от @KGzone_bot.' });
+    }
+    await kvSet(phoneCheckKey(checkId), null);
+  }
+
   const now = new Date().toISOString();
   const user: UserRecord = {
     id: `usr-${randomUUID()}`,
@@ -2506,7 +2522,9 @@ app.post('/api/auth/register', asyncRoute(async (req: Request, res: Response) =>
     role: 'user',
     blocked: false,
     tokenVersion: 1,
-    phoneVerified: false,
+    phoneVerified: Boolean(check),
+    // Confirmed through Telegram: notifications go there right away
+    ...(check?.chatId ? { telegramChatId: check.chatId } : {}),
     createdAt: now,
     lastLoginAt: now,
     company,
@@ -2620,6 +2638,79 @@ app.post('/api/auth/password', requireUser, asyncRoute(async (req: Request, res:
   const updated = await updateRecord<UserRecord>('users', user.id, { passwordHash: await hashPassword(next), tokenVersion: user.tokenVersion + 1 });
   setSessionCookie(res, updated!);
   res.json({ success: true });
+}));
+
+// --- Phone check by Telegram (sign-up) -----------------------------------------------------------
+// The person shares their phone number with @KGzone_bot (one button); Telegram itself vouches for it.
+// If it is the same number as in the form, the bot sends a 6-digit code to type on the site.
+type PhoneCheck = { phone: string; exp: number; tries: number; code?: string; chatId?: string };
+const phoneCheckKey = (id: string) => `kgzone:phonecheck:${id}`;
+const sixDigits = () => String(100000 + (randomBytes(4).readUInt32BE(0) % 900000));
+/** Local tests only (never on Vercel): show the code that the bot would send */
+const testCodesOn = () => process.env.KGZ_TEST_CODES === '1' && !process.env.VERCEL;
+/** Sign-up needs the Telegram check whenever the bot is connected */
+const phoneCheckRequired = () => Boolean(process.env.TELEGRAM_BOT_TOKEN);
+
+app.post('/api/auth/phone-check', asyncRoute(async (req: Request, res: Response) => {
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ success: false, error: 'Укажите телефон, например +996 700 123 456' });
+  if (tooMany(`pcheck:${clientIp(req)}`, 10, 60 * 60_000) || tooMany(`pcheck:${phone}`, 5, 60 * 60_000)) {
+    return res.status(429).json({ success: false, error: 'Слишком много попыток. Попробуйте через час.' });
+  }
+  if ((await listRecords<UserRecord>('users')).some((u) => u.phone === phone)) {
+    return res.status(409).json({ success: false, error: 'Этот телефон уже зарегистрирован. Войдите в аккаунт.' });
+  }
+  const username = (await getBotUsername()) || (testCodesOn() ? 'KGzone_test_bot' : '');
+  if (!username) return res.status(503).json({ success: false, error: 'Подтверждение через Telegram временно недоступно. Попробуйте позже.' });
+  const id = randomBytes(12).toString('base64url');
+  await kvSet(phoneCheckKey(id), { phone, exp: Date.now() + 15 * 60_000, tries: 0 } satisfies PhoneCheck);
+  res.json({ success: true, checkId: id, url: `https://t.me/${username}?start=reg_${id}` });
+}));
+app.get('/api/auth/phone-check/:id/test-code', asyncRoute(async (req: Request, res: Response) => {
+  if (!testCodesOn()) return res.status(404).end();
+  res.json({ success: true, code: (await kvGet<PhoneCheck>(phoneCheckKey(req.params.id)))?.code || null });
+}));
+
+// --- Password reset by a code in Telegram (for accounts that have Telegram linked) ----------------
+const resetKey = (userId: string) => `kgzone:pwreset:${userId}`;
+app.post('/api/auth/forgot/telegram', asyncRoute(async (req: Request, res: Response) => {
+  const login = str(req.body?.login, 120);
+  if (tooMany(`pwreset:${clientIp(req)}`, 10, 60 * 60_000) || tooMany(`pwreset:${login.toLowerCase()}`, 3, 60 * 60_000)) {
+    return res.status(429).json({ success: false, error: 'Слишком много попыток. Попробуйте через час.' });
+  }
+  const user = login ? await findUserByLogin(login) : null;
+  if (user && !user.blocked && user.telegramChatId) {
+    const code = sixDigits();
+    await kvSet(resetKey(user.id), { code, exp: Date.now() + 10 * 60_000, tries: 0 });
+    await tgSend(user.telegramChatId, `🔑 Код для смены пароля на KGzone: ${code}\nДействует 10 минут. Если это были не вы — просто не вводите его.`);
+  }
+  // The same answer either way: nobody can find out which numbers are registered
+  res.json({ success: true, message: 'Если к этому аккаунту подключён Telegram, код уже отправлен в @KGzone_bot. Введите его ниже вместе с новым паролем.' });
+}));
+app.get('/api/auth/forgot/test-code', asyncRoute(async (req: Request, res: Response) => {
+  if (!testCodesOn()) return res.status(404).end();
+  const user = await findUserByLogin(str(req.query.login, 120));
+  res.json({ success: true, code: user ? (await kvGet<{ code: string }>(resetKey(user.id)))?.code || null : null });
+}));
+app.post('/api/auth/forgot/reset', asyncRoute(async (req: Request, res: Response) => {
+  const login = str(req.body?.login, 120);
+  const code = String(req.body?.code || '').replace(/\D/g, '');
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (password.length < 8 || password.length > 200) return res.status(400).json({ success: false, error: 'Новый пароль: от 8 символов' });
+  const user = login ? await findUserByLogin(login) : null;
+  const saved = user ? await kvGet<{ code: string; exp: number; tries: number }>(resetKey(user.id)) : null;
+  if (!user || !saved || saved.exp < Date.now()) return res.status(400).json({ success: false, error: 'Код неверный или устарел. Запросите новый.' });
+  if (saved.tries >= 5) return res.status(429).json({ success: false, error: 'Слишком много попыток. Запросите новый код.' });
+  if (String(saved.code) !== code) {
+    await kvSet(resetKey(user.id), { ...saved, tries: saved.tries + 1 });
+    return res.status(400).json({ success: false, error: 'Код неверный. Проверьте сообщение от @KGzone_bot.' });
+  }
+  await kvSet(resetKey(user.id), null);
+  // A new password signs out every other device
+  const updated = await updateRecord<UserRecord>('users', user.id, { passwordHash: await hashPassword(password), tokenVersion: (user.tokenVersion || 1) + 1 });
+  if (user.telegramChatId) await tgSend(user.telegramChatId, '✅ Пароль на KGzone изменён. Если это были не вы — напишите администратору сайта.');
+  setSessionCookie(res, updated!);
+  res.json({ success: true, user: publicUser(updated!) });
 }));
 
 app.post('/api/auth/forgot', (_req: Request, res: Response) => {
@@ -5272,6 +5363,35 @@ async function handleTelegramUpdate(update: any) {
   const chatId = msg?.chat?.id ? String(msg.chat.id) : '';
   const text = String(msg?.text || '').trim();
   if (!chatId || msg?.chat?.type !== 'private') return;
+  // Sign-up check: «/start reg_<id>» → ask to share the phone number (one button)
+  const reg = text.match(/^\/start\s+reg_([\w-]{8,40})$/);
+  if (reg) {
+    const check = await kvGet<PhoneCheck>(phoneCheckKey(reg[1]));
+    if (!check || check.exp < Date.now()) return void await tgSend(chatId, 'Ссылка устарела. Вернитесь на сайт KGzone и нажмите «Получить код в Telegram» ещё раз.');
+    await kvSet(`kgzone:phonecheck-chat:${chatId}`, { id: reg[1] });
+    return void await tgCall('sendMessage', {
+      chat_id: chatId,
+      text: `Подтверждение номера для KGzone.\nНажмите кнопку «📱 Поделиться номером» внизу — Telegram отправит ваш номер, и я пришлю код.`,
+      reply_markup: { keyboard: [[{ text: '📱 Поделиться номером', request_contact: true }]], one_time_keyboard: true, resize_keyboard: true },
+    });
+  }
+  if (msg?.contact) {
+    const remove = { remove_keyboard: true };
+    if (String(msg.contact.user_id || '') !== String(msg.from?.id || '')) {
+      return void await tgCall('sendMessage', { chat_id: chatId, text: 'Нужен ваш собственный номер: нажмите кнопку «📱 Поделиться номером», а не отправляйте чужой контакт.', reply_markup: remove });
+    }
+    const link = await kvGet<{ id: string }>(`kgzone:phonecheck-chat:${chatId}`);
+    const check = link ? await kvGet<PhoneCheck>(phoneCheckKey(link.id)) : null;
+    if (!link || !check || check.exp < Date.now()) return void await tgCall('sendMessage', { chat_id: chatId, text: 'Ссылка устарела. Вернитесь на сайт KGzone и нажмите «Получить код в Telegram» ещё раз.', reply_markup: remove });
+    const shared = normalizePhone(msg.contact.phone_number);
+    if (shared !== check.phone) {
+      return void await tgCall('sendMessage', { chat_id: chatId, text: `Номер вашего Telegram (+${shared}) не совпадает с номером в форме (+${check.phone}). Укажите на сайте номер, на который зарегистрирован ваш Telegram.`, reply_markup: remove });
+    }
+    const code = sixDigits();
+    await kvSet(phoneCheckKey(link.id), { ...check, code, chatId, exp: Date.now() + 10 * 60_000, tries: 0 });
+    await kvSet(`kgzone:phonecheck-chat:${chatId}`, null);
+    return void await tgCall('sendMessage', { chat_id: chatId, text: `✅ Номер подтверждён.\nВаш код для KGzone: ${code}\nВведите его на сайте. Действует 10 минут. Никому не сообщайте.`, reply_markup: remove });
+  }
   const users = await listRecords<UserRecord>('users');
   const start = text.match(/^\/start\s+([\w-]{8,40})$/);
   if (start) {
