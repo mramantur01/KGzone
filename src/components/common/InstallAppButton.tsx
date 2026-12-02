@@ -221,7 +221,10 @@ export const InstallAppPrompt: React.FC = () => {
     }
     if ((shown && !fromJump) || installed()) return;
     // Give the page a moment; Chrome's install offer may come a little later
-    const t = window.setTimeout(() => {
+    let tries = 0;
+    const attempt = () => {
+      // The start question («Что вас интересует?») goes first: wait until it is answered
+      if (document.querySelector('[aria-label="Что вас интересует?"]') && tries++ < 20) { t = window.setTimeout(attempt, 2500); return; }
       // iPhone Safari after the jump: show the steps with the arrow right away
       if (fromJump && installWay() === 'ios-safari') { setHelp(true); return; }
       if (!canOffer()) return;
@@ -229,7 +232,8 @@ export const InstallAppPrompt: React.FC = () => {
       if (document.querySelector('[aria-label="Вы купили?"], [aria-label="Оцените продавца"], [aria-label="Напоминание о корзине"]')) return;
       setShow(true);
       try { sessionStorage.setItem(SHOWN_KEY, '1'); } catch { /* storage unavailable */ }
-    }, fromJump ? 1500 : 4000);
+    };
+    let t = window.setTimeout(attempt, fromJump ? 1500 : 4000);
     return () => window.clearTimeout(t);
   }, []);
   if (!show || !canOffer()) return null;

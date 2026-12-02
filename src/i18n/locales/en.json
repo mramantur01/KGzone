@@ -5011,5 +5011,11 @@
  "Если к этому аккаунту подключён Telegram, код уже отправлен в @KGzone_bot. Введите его ниже вместе с новым паролем.": "If Telegram is linked to this account, the code has been sent to @KGzone_bot. Enter it below with a new password.",
  "Код неверный или устарел. Запросите новый.": "The code is wrong or expired. Request a new one.",
  "Слишком много попыток. Запросите новый код.": "Too many attempts. Request a new code.",
- "Открыть бота @KGzone_bot": "Open the bot @KGzone_bot"
+ "Открыть бота @KGzone_bot": "Open the bot @KGzone_bot",
+ "Что вас интересует?": "What are you interested in?",
+ "Выберите, с чего начать — потом можно перейти куда угодно": "Choose where to start — you can go anywhere later",
+ "Главная страница": "Home page",
+ "Автомобили в продаже": "Cars for sale",
+ "Поиск по VIN и номеру детали": "Search by VIN and part number",
+ "Запомнить мой выбор": "Remember my choice"
 }

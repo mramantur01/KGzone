@@ -69,6 +69,7 @@ import { OrderFeedbackPrompt } from './components/common/OrderFeedbackPrompt';
 import { PartsSliderBanner } from './components/sections/PartsSliderBanner';
 import { CartAutomation } from './components/cart/CartAutomation';
 import { InstallAppPrompt } from './components/common/InstallAppButton';
+import { StartChoice } from './components/common/StartChoice';
 import { AppRefresh } from './components/common/AppRefresh';
 
 // Sections and dialogs that are not needed for the first screen load on demand (smaller first download)
@@ -854,6 +855,7 @@ export default function App() {
 
       <OrderFeedbackPrompt />
       <CartAutomation />
+      <StartChoice onOpenParts={() => { setActiveTab('parts'); window.scrollTo({ top: 0 }); }} />
       <InstallAppPrompt />
       <AppRefresh />
 
