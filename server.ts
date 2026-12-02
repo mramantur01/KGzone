@@ -1503,6 +1503,53 @@ app.get('/api/workshop/bookings', requirePerm('orders'), asyncRoute(async (_req:
   res.json({ success: true, bookings: (await listRecords('bookings')).filter((b: any) => !seedIds.has(b.id)) });
 }));
 
+// --- A company's own car service cards (cabinet → «Мой автосервис (СТО)») ---
+const MAX_OWN_WORKSHOPS = 5;
+const requireLegal = (req: Request, res: Response): UserRecord | null => {
+  const user: UserRecord = (req as any).user;
+  if (user.accountType !== 'legal') { res.status(403).json({ success: false, error: 'Добавлять автосервис могут только ИП и ОсОО' }); return null; }
+  return user;
+};
+app.get('/api/my/workshops', requireUser, asyncRoute(async (req: Request, res: Response) => {
+  const user = requireLegal(req, res); if (!user) return;
+  res.json({ success: true, workshops: (await listRecords<WorkshopCard>('workshops')).filter((w) => w.ownerId === user.id), types: WORKSHOP_SERVICE_TYPES });
+}));
+app.post('/api/my/workshops', requireUser, asyncRoute(async (req: Request, res: Response) => {
+  const user = requireLegal(req, res); if (!user) return;
+  if (tooMany(`sto-add:${user.id}`, 5, 60 * 60_000)) return res.status(429).json({ success: false, error: 'Слишком часто. Попробуйте позже.' });
+  const mine = (await listRecords<WorkshopCard>('workshops')).filter((w) => w.ownerId === user.id);
+  if (mine.length >= MAX_OWN_WORKSHOPS) return res.status(400).json({ success: false, error: `Можно добавить не больше ${MAX_OWN_WORKSHOPS} автосервисов` });
+  const w = sanitizeWorkshop(req.body);
+  const problem = workshopProblem(w);
+  if (problem) return res.status(400).json({ success: false, error: problem });
+  const now = new Date().toISOString();
+  const ownerName = user.company?.name || user.name;
+  const card: WorkshopCard = { id: `sto-${randomUUID()}`, ...w, ownerId: user.id, ownerName, status: 'pending', createdAt: now, updatedAt: now };
+  await insertRecord('workshops', card);
+  await notifyStaff('listings', `🔧 Новый автосервис на проверке: «${card.name}» (${card.city}), от ${ownerName}.\nПроверить: Панель управления → СТО`).catch(() => undefined);
+  res.status(201).json({ success: true, workshop: card });
+}));
+app.patch('/api/my/workshops/:id', requireUser, asyncRoute(async (req: Request, res: Response) => {
+  const user = requireLegal(req, res); if (!user) return;
+  const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
+  if (!cur || cur.ownerId !== user.id) return res.status(404).json({ success: false, error: 'СТО не найдено' });
+  const w = sanitizeWorkshop({ ...cur, ...req.body });
+  const problem = workshopProblem(w);
+  if (problem) return res.status(400).json({ success: false, error: problem });
+  // A rejected card goes back to the check after it is fixed
+  const status = cur.status === 'rejected' ? 'pending' : cur.status;
+  const updated = await updateRecord<WorkshopCard>('workshops', cur.id, { ...w, status, rejectReason: status === 'pending' ? undefined : cur.rejectReason, updatedAt: new Date().toISOString() });
+  if (cur.status === 'rejected') await notifyStaff('listings', `🔧 Автосервис «${w.name}» исправлен и снова ждёт проверки.`).catch(() => undefined);
+  res.json({ success: true, workshop: updated });
+}));
+app.delete('/api/my/workshops/:id', requireUser, asyncRoute(async (req: Request, res: Response) => {
+  const user = requireLegal(req, res); if (!user) return;
+  const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
+  if (!cur || cur.ownerId !== user.id) return res.status(404).json({ success: false, error: 'СТО не найдено' });
+  await deleteRecord('workshops', cur.id);
+  res.json({ success: true });
+}));
+
 // The old online booking is switched off: clients write to the workshop in WhatsApp or call it (see /api/workshops)
 app.post('/api/workshop/bookings', (_req: Request, res: Response) => {
   res.status(410).json({ success: false, error: 'Запись через сайт отключена. Напишите автосервису в WhatsApp или позвоните — кнопки на его карточке.' });
@@ -1513,7 +1560,12 @@ interface WorkshopCard {
   id: string; name: string; city: string; address: string; hours: string; phone: string; whatsapp: string;
   mapUrl?: string; about?: string; photo?: string; services: { title: string; priceFrom?: number }[];
   hidden?: boolean; createdAt: string; updatedAt: string;
+  /** Added by a company (ИП / ОсОО) itself; cards added by the site owner have no ownerId */
+  ownerId?: string; ownerName?: string;
+  /** Company cards wait for the owner's check; owner-added cards are approved at once (no status = approved) */
+  status?: 'pending' | 'approved' | 'rejected'; rejectReason?: string;
 }
+const workshopLive = (w: WorkshopCard) => !w.hidden && (w.status ?? 'approved') === 'approved';
 const WORKSHOP_SERVICE_TYPES = ['Диагностика', 'Ходовая', 'Развал-схождение', 'Замена масла', 'Двигатель', 'Коробка передач', 'Тормоза', 'Автоэлектрика', 'Кондиционер', 'Шиномонтаж', 'Кузовной ремонт', 'Покраска', 'Гибриды', 'Детейлинг', 'Эвакуатор'];
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 15);
 function sanitizeWorkshop(b: any): Omit<WorkshopCard, 'id' | 'createdAt' | 'updatedAt'> {
@@ -1535,10 +1587,10 @@ const workshopProblem = (w: ReturnType<typeof sanitizeWorkshop>) =>
   !w.name ? 'Укажите название СТО' : !w.city ? 'Укажите город' : !w.address ? 'Укажите адрес' : w.phone.length < 9 ? 'Укажите телефон СТО' : !w.services.length ? 'Добавьте хотя бы одну услугу' : null;
 
 app.get('/api/workshops', asyncRoute(async (_req: Request, res: Response) => {
-  const list = (await listRecords<WorkshopCard>('workshops')).filter((w) => !w.hidden)
+  const list = (await listRecords<WorkshopCard>('workshops')).filter(workshopLive)
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   res.setHeader('Cache-Control', 'no-cache'); // a newly added workshop shows at once
-  res.json({ success: true, workshops: list.map(({ hidden, ...w }) => w), types: WORKSHOP_SERVICE_TYPES });
+  res.json({ success: true, workshops: list.map(({ hidden, ownerId, ownerName, status, rejectReason, ...w }) => w), types: WORKSHOP_SERVICE_TYPES });
 }));
 app.get('/api/admin/workshops', requirePerm('listings'), asyncRoute(async (_req: Request, res: Response) => {
   res.json({ success: true, workshops: await listRecords<WorkshopCard>('workshops'), types: WORKSHOP_SERVICE_TYPES });
@@ -1548,7 +1600,7 @@ app.post('/api/admin/workshops', requirePerm('listings'), asyncRoute(async (req:
   const problem = workshopProblem(w);
   if (problem) return res.status(400).json({ success: false, error: problem });
   const now = new Date().toISOString();
-  const card: WorkshopCard = { id: `sto-${randomUUID()}`, ...w, createdAt: now, updatedAt: now };
+  const card: WorkshopCard = { id: `sto-${randomUUID()}`, ...w, status: 'approved', createdAt: now, updatedAt: now };
   await insertRecord('workshops', card);
   await audit((req as any).actor, 'workshop.add', card.id, { name: card.name });
   res.status(201).json({ success: true, workshop: card });
@@ -1563,6 +1615,22 @@ app.patch('/api/admin/workshops/:id', requirePerm('listings'), asyncRoute(async 
   await audit((req as any).actor, 'workshop.edit', cur.id, { name: w.name });
   res.json({ success: true, workshop: updated });
 }));
+app.post('/api/admin/workshops/:id/status', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
+  const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
+  if (!cur) return res.status(404).json({ success: false, error: 'СТО не найдено' });
+  const status = req.body?.status === 'approved' ? 'approved' : req.body?.status === 'rejected' ? 'rejected' : null;
+  if (!status) return res.status(400).json({ success: false, error: 'Неверное решение' });
+  const reason = status === 'rejected' ? str(req.body?.reason, 300) || 'Проверьте данные и отправьте снова' : undefined;
+  const updated = await updateRecord<WorkshopCard>('workshops', cur.id, { status, rejectReason: reason, updatedAt: new Date().toISOString() });
+  await audit((req as any).actor, `workshop.${status}`, cur.id, { name: cur.name });
+  if (cur.ownerId) {
+    await notifyUser(cur.ownerId, status === 'approved'
+      ? `✅ Ваш автосервис «${cur.name}» прошёл проверку и опубликован на KGzone: ${SITE_URL}/sto`
+      : `❌ Автосервис «${cur.name}» не прошёл проверку: ${reason}\nИсправьте карточку в Личном кабинете → «Мой автосервис (СТО)».`).catch(() => undefined);
+  }
+  res.json({ success: true, workshop: updated });
+}));
+
 app.delete('/api/admin/workshops/:id', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
   const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
   if (!cur) return res.status(404).json({ success: false, error: 'СТО не найдено' });

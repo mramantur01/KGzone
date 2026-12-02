@@ -4965,5 +4965,22 @@
  "СТО не найдено": "Workshop not found",
  "Да. Откройте раздел «СТО», выберите автосервис и нажмите «Записаться в WhatsApp» — откроется переписка с СТО с готовым сообщением, мастер ответит и назовёт время. Можно и просто позвонить.": "Yes. Open the «Service» section, choose a workshop and tap «Book via WhatsApp» — a chat with the workshop opens with a ready message, and the mechanic replies with a time. You can also just call.",
  "Автосервисы и СТО Кыргызстана — цены и запись в WhatsApp | KGzone": "Car services and workshops of Kyrgyzstan — prices and WhatsApp booking | KGzone",
- "Автосервисы и СТО Бишкека, Оша и всего Кыргызстана: услуги и цены «от», адреса на карте, часы работы. Запись в WhatsApp в одно касание.": "Car services and workshops in Bishkek, Osh and all of Kyrgyzstan: services and prices, addresses on the map, opening hours. Book via WhatsApp in one tap."
+ "Автосервисы и СТО Бишкека, Оша и всего Кыргызстана: услуги и цены «от», адреса на карте, часы работы. Запись в WhatsApp в одно касание.": "Car services and workshops in Bishkek, Osh and all of Kyrgyzstan: services and prices, addresses on the map, opening hours. Book via WhatsApp in one tap.",
+ "Мой автосервис (СТО)": "My car service",
+ "Отклонено": "Rejected",
+ "Изменения сохранены": "Changes saved",
+ "Отправлено на проверку. Когда владелец сайта одобрит, автосервис появится на странице «СТО». Мы сообщим вам.": "Sent for review. Once the site owner approves it, the service will appear on the «Service» page. We will let you know.",
+ "Добавьте свой СТО: клиенты увидят его на странице «СТО» и запишутся к вам в WhatsApp или позвонят. Бесплатно. Карточка появится после проверки.": "Add your workshop: clients will see it on the «Service» page and book via WhatsApp or call you. Free. The card appears after review.",
+ "Клиенты видят их на странице «СТО» и записываются в WhatsApp или по телефону. Автосервисы, добавленные компаниями, ждут вашей проверки.": "Clients see them on the «Service» page and book via WhatsApp or by phone. Workshops added by companies wait for your review.",
+ "Вы ещё не добавили свой автосервис. Нажмите «Добавить СТО».": "You have not added your workshop yet. Press «Add workshop».",
+ "· от {}": "· from {}",
+ "Причина:": "Reason:",
+ "— исправьте и сохраните, карточка снова уйдёт на проверку.": "— fix and save, and the card goes back for review.",
+ "Причина отказа (её увидит автосервис):": "Reason for rejection (the workshop will see it):",
+ "Не удалось проверить адрес или телефон": "Could not verify the address or phone",
+ "Добавлять автосервис могут только ИП и ОсОО": "Only registered businesses can add a workshop",
+ "Слишком часто. Попробуйте позже.": "Too often. Try again later.",
+ "Можно добавить не больше {} автосервисов": "You can add at most {} workshops",
+ "Неверное решение": "Invalid decision",
+ "Проверьте данные и отправьте снова": "Check the details and send again"
 }

@@ -1,9 +1,11 @@
+import { WorkshopsPanel } from '../cabinet/WorkshopsPanel';
 import { CityOptions } from '../common/CityOptions';
 import { OfficialCompanyBadge } from '../common/VerifiedSellerBadge';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListChecks, Heart, History, Building2, Contact, UserCog, ShieldCheck, Users,
   LogOut, Loader2, Trash2, Search, MessageSquare, Upload, Settings, Crown, Menu, X, ShoppingBag,
+  Wrench,
 } from 'lucide-react';
 import { MySalesPanel } from './MySalesPanel';
 import { ControlPanel } from '../cabinet/ControlPanel';
@@ -63,7 +65,7 @@ interface Props {
   onFindParts: (preset: PartsSearchPreset) => void;
 }
 
-type Section = 'business' | 'crm' | 'messages' | 'listings' | 'sales' | 'requests' | 'import' | 'favorites' | 'history' | 'company' | 'profile' | 'moderation' | 'users';
+type Section = 'workshop' | 'business' | 'crm' | 'messages' | 'listings' | 'sales' | 'requests' | 'import' | 'favorites' | 'history' | 'company' | 'profile' | 'moderation' | 'users';
 
 const card = 'p-4 sm:p-5 rounded-2xl bg-white border border-slate-200';
 const inputCls = 'w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#C8102E] focus:outline-hidden';
@@ -173,6 +175,8 @@ export const AccountCabinet: React.FC<Props> = (props) => {
     { id: 'requests', label: 'Заявки покупателей', icon: Search, badge: requestsCount || undefined },
     biz.info ? { id: 'business', label: 'Мой магазин', icon: Building2 } : { id: 'import', label: 'Загрузить прайс', icon: Upload },
     ...(isLegal ? [{ id: 'company' as Section, label: 'Данные магазина', icon: Building2 }] : []),
+    // Only ИП / ОсОО can add a car service (СТО); it is published after the owner's check
+    ...(isLegal ? [{ id: 'workshop' as Section, label: 'Мой автосервис (СТО)', icon: Wrench }] : []),
     { id: 'profile', label: 'Настройки', icon: Settings },
     ...staffNav,
   ];
@@ -351,6 +355,7 @@ export const AccountCabinet: React.FC<Props> = (props) => {
             </div>
           )}
 
+          {section === 'workshop' && isLegal && <div className="kgz-themed"><WorkshopsPanel mode="mine" /></div>}
           {section === 'company' && isLegal && user.company && (
             <form onSubmit={saveCompany} className={`${card} space-y-4`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
