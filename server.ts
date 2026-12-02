@@ -2648,8 +2648,9 @@ const phoneCheckKey = (id: string) => `kgzone:phonecheck:${id}`;
 const sixDigits = () => String(100000 + (randomBytes(4).readUInt32BE(0) % 900000));
 /** Local tests only (never on Vercel): show the code that the bot would send */
 const testCodesOn = () => process.env.KGZ_TEST_CODES === '1' && !process.env.VERCEL;
-/** Sign-up needs the Telegram check whenever the bot is connected */
-const phoneCheckRequired = () => Boolean(process.env.TELEGRAM_BOT_TOKEN);
+/** The Telegram phone check at sign-up is OFF for now. Turn it on later with PHONE_CHECK_REQUIRED=1 in Vercel (the bot must be connected) */
+const phoneCheckRequired = () => process.env.PHONE_CHECK_REQUIRED === '1' && Boolean(process.env.TELEGRAM_BOT_TOKEN);
+app.get('/api/auth/options', (_req: Request, res: Response) => { res.setHeader('Cache-Control', 'no-cache'); res.json({ success: true, phoneCheck: phoneCheckRequired() }); });
 
 app.post('/api/auth/phone-check', asyncRoute(async (req: Request, res: Response) => {
   const phone = normalizePhone(req.body?.phone);

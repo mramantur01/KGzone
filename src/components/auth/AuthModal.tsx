@@ -1,7 +1,7 @@
 import { CityOptions } from '../common/CityOptions';
 import React, { useEffect, useState } from 'react';
 import { X, Loader2, User, Building2, Eye, EyeOff, KeyRound, Send, CheckCircle2 } from 'lucide-react';
-import { login, ownerLogin, register, resetWithCode, sendResetCode, startPhoneCheck, type AccountType } from '../../api/auth';
+import { getAuthOptions, login, ownerLogin, register, resetWithCode, sendResetCode, startPhoneCheck, type AccountType } from '../../api/auth';
 
 export { KG_CITIES } from '../../data/regions';
 
@@ -43,7 +43,8 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
   const [legalAddress, setLegalAddress] = useState('');
   const [actualAddress, setActualAddress] = useState('');
   const [agree, setAgree] = useState(false);
-  // Phone check by Telegram (required to sign up)
+  // Phone check by Telegram: only when the site has it switched on (off for now)
+  const [phoneCheck, setPhoneCheck] = useState(false);
   const [checkId, setCheckId] = useState('');
   const [checkPhone, setCheckPhone] = useState('');
   const [botUrl, setBotUrl] = useState('');
@@ -57,6 +58,10 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
   useEffect(() => {
     if (isOpen) { setTab(initialTab); setError(null); setInfo(null); }
   }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (isOpen) getAuthOptions().then((o) => setPhoneCheck(Boolean(o.phoneCheck))).catch(() => setPhoneCheck(false));
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -107,8 +112,10 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
     e.preventDefault();
     if (password !== password2) { setError('Пароли не совпадают'); return; }
     if (!agree) { setError('Примите пользовательское соглашение и политику конфиденциальности'); return; }
-    if (!checkId || checkPhone !== phone) { setError('Сначала подтвердите телефон: нажмите «Получить код в Telegram».'); return; }
-    if (code.replace(/\D/g, '').length !== 6) { setError('Введите 6 цифр кода из Telegram'); return; }
+    if (phoneCheck) {
+      if (!checkId || checkPhone !== phone) { setError('Сначала подтвердите телефон: нажмите «Получить код в Telegram».'); return; }
+      if (code.replace(/\D/g, '').length !== 6) { setError('Введите 6 цифр кода из Telegram'); return; }
+    }
     run(() =>
       register({
         accountType,
@@ -118,8 +125,8 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
         password,
         city,
         acceptTerms: agree,
-        checkId,
-        code: code.replace(/\D/g, ''),
+        checkId: phoneCheck ? checkId : undefined,
+        code: phoneCheck ? code.replace(/\D/g, '') : undefined,
         company: accountType === 'legal'
           ? { name: companyName.trim(), inn: inn.trim(), legalAddress: legalAddress.trim(), actualAddress: actualAddress.trim(), contactPerson: name.trim(), contactPhone: phone, contactEmail: email.trim() }
           : undefined,
@@ -365,7 +372,8 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
                   </select>
                 </div>
               </div>
-              {/* Phone check by Telegram (required) */}
+              {/* Phone check by Telegram (shown only when switched on) */}
+              {phoneCheck && (
               <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
                 <div className="text-xs font-bold text-sky-900">Подтвердите телефон через Telegram (бесплатно)</div>
                 {checkId && checkPhone === phone ? (
@@ -384,6 +392,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
                 )}
                 <p className="text-[10px] text-sky-800">Номер в форме должен совпадать с номером вашего Telegram.</p>
               </div>
+              )}
               <div>
                 <label className={labelCls}>Электронная почта</label>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="необязательно" autoComplete="email" maxLength={120} className={inputCls} />

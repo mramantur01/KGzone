@@ -144,6 +144,8 @@ export interface RegisterInput {
   code?: string;
 }
 
+/** Sign-up settings from the server (is the Telegram phone check on?) */
+export const getAuthOptions = () => call<{ phoneCheck: boolean }>('/api/auth/options');
 /** Starts the phone check: returns the bot link the person opens in Telegram */
 export const startPhoneCheck = (phone: string) => call<{ checkId: string; url: string }>('/api/auth/phone-check', { method: 'POST', body: JSON.stringify({ phone }) });
 /** Password reset: the bot sends a code (if Telegram is linked), then a new password with that code */
