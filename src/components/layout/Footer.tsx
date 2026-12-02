@@ -86,7 +86,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <li>
                   <button onClick={onOpenWorkshop} className="hover:text-white transition-colors cursor-pointer text-left flex items-center gap-1.5">
                     <Wrench size={13} className="text-[#C8102E]" />
-                    <span>Автосервис (раздел в разработке)</span>
+                    <span>Автосервисы и СТО</span>
                   </button>
                 </li>
               )}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LayoutDashboard, ListChecks, MessageSquareWarning, Users, Megaphone, Settings, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { LayoutDashboard, ListChecks, MessageSquareWarning, Users, Megaphone, Settings, RefreshCw, CheckCircle2, Wrench } from 'lucide-react';
+import { WorkshopsPanel } from './WorkshopsPanel';
 import { call } from '../../api/admin';
 import type { StaffPerm } from '../../api/staffPerms';
 import { SiteStatsCard } from './SiteStatsCard';
@@ -13,11 +14,12 @@ import { CatalogStatusCard } from '../catalog/CatalogStatusCard';
 import { PartRequestsPanel } from '../catalog/PartRequestsPanel';
 import { AdminUsersPanel } from '../account/AdminUsersPanel';
 
-export type PanelTab = 'overview' | 'listings' | 'complaints' | 'people' | 'ads' | 'settings';
+export type PanelTab = 'overview' | 'listings' | 'sto' | 'complaints' | 'people' | 'ads' | 'settings';
 
 const TABS: { id: PanelTab; label: string; icon: React.ElementType; need: StaffPerm[] }[] = [
   { id: 'overview', label: 'Обзор', icon: LayoutDashboard, need: [] },
   { id: 'listings', label: 'Объявления', icon: ListChecks, need: ['listings', 'requests'] },
+  { id: 'sto', label: 'СТО', icon: Wrench, need: ['listings'] },
   { id: 'complaints', label: 'Жалобы и отзывы', icon: MessageSquareWarning, need: ['reports', 'reviews'] },
   { id: 'people', label: 'Люди', icon: Users, need: ['users.roles', 'users.crown', 'users.shops', 'users.block', 'users.password'] },
   { id: 'ads', label: 'Реклама', icon: Megaphone, need: ['ads'] },
@@ -133,6 +135,7 @@ export const ControlPanel: React.FC<{ perms: StaffPerm[]; currentUserId: string;
           {has('requests') && <div id="cp-requests" className="scroll-mt-32"><PartRequestsPanel /></div>}
         </div>
       )}
+      {tab === 'sto' && <WorkshopsPanel />}
       {tab === 'complaints' && (
         <div className="space-y-4">
           {has('reports') && <div id="cp-reports" className="kgz-themed scroll-mt-32"><ReportsPanel /></div>}

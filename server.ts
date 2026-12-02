@@ -21,7 +21,7 @@ const __dirname = path.dirname(__filename);
 // Each collection is a hash (id -> JSON document) plus a sorted set that keeps
 // newest-first order. Without KV_REST_API_* it falls back to in-memory arrays.
 
-type Collection = 'orders' | 'bookings' | 'reviews' | 'parts' | 'cars' | 'reports' | 'users' | 'audit' | 'conversations' | 'sellerReviews' | 'memberships' | 'partRequests' | 'watches' | 'searchMisses' | 'crm' | 'questions';
+type Collection = 'orders' | 'bookings' | 'reviews' | 'parts' | 'cars' | 'reports' | 'users' | 'audit' | 'conversations' | 'sellerReviews' | 'memberships' | 'partRequests' | 'watches' | 'searchMisses' | 'crm' | 'questions' | 'workshops';
 
 const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -29,7 +29,7 @@ const redis = redisUrl && redisToken ? new Redis({ url: redisUrl, token: redisTo
 
 const isDatabaseConnected = Boolean(redis);
 
-const memory: Record<Collection, any[]> = { orders: [], bookings: [], reviews: [], parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [] };
+const memory: Record<Collection, any[]> = { orders: [], bookings: [], reviews: [], parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [], workshops: [] };
 let readyPromise: Promise<void> | null = null;
 
 const dataKey = (c: Collection) => `kgzone:${c}`;
@@ -152,7 +152,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Make sure the DB table exists and is seeded before any API call touches it
 app.use('/api', (_req: Request, res: Response, next) => {
-  initStore({ orders: seedOrders, bookings: seedBookings, reviews: seedReviews, parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [] })
+  initStore({ orders: seedOrders, bookings: seedBookings, reviews: seedReviews, parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [], workshops: [] })
     .then(() => next())
     .catch((err) => {
       console.error('[DB] init failed:', err);
@@ -1503,50 +1503,72 @@ app.get('/api/workshop/bookings', requirePerm('orders'), asyncRoute(async (_req:
   res.json({ success: true, bookings: (await listRecords('bookings')).filter((b: any) => !seedIds.has(b.id)) });
 }));
 
-app.post('/api/workshop/bookings', asyncRoute(async (req: Request, res: Response) => {
-  const {
-    serviceTitle,
-    masterName,
-    date,
-    timeSlot,
-    carBrandModel,
-    clientName,
-    clientPhone,
-    paymentMethod,
-    workshopLocation,
-    totalPriceKgs,
-  } = req.body;
+// The old online booking is switched off: clients write to the workshop in WhatsApp or call it (see /api/workshops)
+app.post('/api/workshop/bookings', (_req: Request, res: Response) => {
+  res.status(410).json({ success: false, error: 'Запись через сайт отключена. Напишите автосервису в WhatsApp или позвоните — кнопки на его карточке.' });
+});
 
-  if (!clientName || !clientPhone || !carBrandModel) {
-    return res.status(400).json({ success: false, error: 'Заполните имя, телефон и модель авто' });
-  }
-
-  const newBooking = {
-    id: `bk-${Date.now()}`,
-    bookingNumber: `BK-${Math.floor(1000 + Math.random() * 9000)}`,
-    serviceTitle: serviceTitle || 'Комплексный осмотр',
-    masterName: masterName || 'Дежурный мастер',
-    date: date || 'Сегодня',
-    timeSlot: timeSlot || '10:00',
-    carBrandModel,
-    clientName,
-    clientPhone,
-    paymentMethod: paymentMethod || 'mbank',
-    status: 'Подтверждено',
-    totalPriceKgs: Number(totalPriceKgs) || 800,
-    workshopLocation: workshopLocation || 'Центральный СТО KGzone (ул. Льва Толстого 19/1)',
-    createdAt: 'Сегодня, ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-    telegramNotified: true,
+// --- Workshops (СТО): cards added by the site owner/staff. Clients book in WhatsApp or by phone. ---
+interface WorkshopCard {
+  id: string; name: string; city: string; address: string; hours: string; phone: string; whatsapp: string;
+  mapUrl?: string; about?: string; photo?: string; services: { title: string; priceFrom?: number }[];
+  hidden?: boolean; createdAt: string; updatedAt: string;
+}
+const WORKSHOP_SERVICE_TYPES = ['Диагностика', 'Ходовая', 'Развал-схождение', 'Замена масла', 'Двигатель', 'Коробка передач', 'Тормоза', 'Автоэлектрика', 'Кондиционер', 'Шиномонтаж', 'Кузовной ремонт', 'Покраска', 'Гибриды', 'Детейлинг', 'Эвакуатор'];
+const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 15);
+function sanitizeWorkshop(b: any): Omit<WorkshopCard, 'id' | 'createdAt' | 'updatedAt'> {
+  const services = (Array.isArray(b?.services) ? b.services : []).slice(0, 30).map((x: any) => ({
+    title: str(x?.title, 60),
+    priceFrom: Number(x?.priceFrom) > 0 ? Math.min(10_000_000, Math.round(Number(x.priceFrom))) : undefined,
+  })).filter((x: any) => x.title);
+  const photo = str(b?.photo, 500);
+  return {
+    name: str(b?.name, 80), city: str(b?.city, 60), address: str(b?.address, 160), hours: str(b?.hours, 80),
+    phone: digits(b?.phone), whatsapp: digits(b?.whatsapp || b?.phone),
+    mapUrl: /^https:\/\//.test(str(b?.mapUrl, 300)) ? str(b?.mapUrl, 300) : undefined,
+    about: str(b?.about, 600) || undefined,
+    photo: /^(https:\/\/|\/)/.test(photo) ? photo : undefined,
+    services, hidden: Boolean(b?.hidden),
   };
+}
+const workshopProblem = (w: ReturnType<typeof sanitizeWorkshop>) =>
+  !w.name ? 'Укажите название СТО' : !w.city ? 'Укажите город' : !w.address ? 'Укажите адрес' : w.phone.length < 9 ? 'Укажите телефон СТО' : !w.services.length ? 'Добавьте хотя бы одну услугу' : null;
 
-  await insertRecord('bookings', newBooking);
-  await notifyAdmin(
-    `🔧 Новая запись на СТО ${newBooking.bookingNumber}\n${newBooking.serviceTitle}\n` +
-      `${newBooking.date} ${newBooking.timeSlot} · мастер ${newBooking.masterName}\n` +
-      `Клиент: ${newBooking.clientName}, ${newBooking.clientPhone}\nАвто: ${newBooking.carBrandModel}`
-  );
-
-  res.status(201).json({ success: true, booking: newBooking });
+app.get('/api/workshops', asyncRoute(async (_req: Request, res: Response) => {
+  const list = (await listRecords<WorkshopCard>('workshops')).filter((w) => !w.hidden)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  res.setHeader('Cache-Control', 'no-cache'); // a newly added workshop shows at once
+  res.json({ success: true, workshops: list.map(({ hidden, ...w }) => w), types: WORKSHOP_SERVICE_TYPES });
+}));
+app.get('/api/admin/workshops', requirePerm('listings'), asyncRoute(async (_req: Request, res: Response) => {
+  res.json({ success: true, workshops: await listRecords<WorkshopCard>('workshops'), types: WORKSHOP_SERVICE_TYPES });
+}));
+app.post('/api/admin/workshops', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
+  const w = sanitizeWorkshop(req.body);
+  const problem = workshopProblem(w);
+  if (problem) return res.status(400).json({ success: false, error: problem });
+  const now = new Date().toISOString();
+  const card: WorkshopCard = { id: `sto-${randomUUID()}`, ...w, createdAt: now, updatedAt: now };
+  await insertRecord('workshops', card);
+  await audit((req as any).actor, 'workshop.add', card.id, { name: card.name });
+  res.status(201).json({ success: true, workshop: card });
+}));
+app.patch('/api/admin/workshops/:id', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
+  const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
+  if (!cur) return res.status(404).json({ success: false, error: 'СТО не найдено' });
+  const w = sanitizeWorkshop({ ...cur, ...req.body });
+  const problem = workshopProblem(w);
+  if (problem) return res.status(400).json({ success: false, error: problem });
+  const updated = await updateRecord<WorkshopCard>('workshops', cur.id, { ...w, updatedAt: new Date().toISOString() });
+  await audit((req as any).actor, 'workshop.edit', cur.id, { name: w.name });
+  res.json({ success: true, workshop: updated });
+}));
+app.delete('/api/admin/workshops/:id', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
+  const cur = await getRecord<WorkshopCard>('workshops', req.params.id);
+  if (!cur) return res.status(404).json({ success: false, error: 'СТО не найдено' });
+  await deleteRecord('workshops', cur.id);
+  await audit((req as any).actor, 'workshop.delete', cur.id, { name: cur.name });
+  res.json({ success: true });
 }));
 
 
@@ -4393,7 +4415,7 @@ const conditionSchema = (c: string) =>
 
 // Page requests do not pass the /api middleware, so make sure the store is ready here
 const seoStoreReady = () =>
-  initStore({ orders: seedOrders, bookings: seedBookings, reviews: seedReviews, parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [] });
+  initStore({ orders: seedOrders, bookings: seedBookings, reviews: seedReviews, parts: [], cars: [], reports: [], users: [], audit: [], conversations: [], sellerReviews: [], memberships: [], partRequests: [], watches: [], searchMisses: [], crm: [], questions: [], workshops: [] });
 
 const liveParts = async () => (await listRecords('parts')).filter(isPublicPart);
 const liveCars = async () => (await listRecords('cars')).filter(isLive);
@@ -5891,7 +5913,7 @@ app.patch('/api/admin/reports/:id', requirePerm('reports'), asyncRoute(async (re
 
 // Real backups: everything in the database as one JSON file.
 // Staff download it in the cabinet; a daily Vercel cron sends it to the owner's Telegram.
-const ALL_COLLECTIONS: Collection[] = ['orders', 'bookings', 'reviews', 'parts', 'cars', 'reports', 'users', 'audit', 'conversations', 'sellerReviews', 'memberships', 'partRequests', 'watches', 'searchMisses', 'crm', 'questions'];
+const ALL_COLLECTIONS: Collection[] = ['orders', 'bookings', 'reviews', 'parts', 'cars', 'reports', 'users', 'audit', 'conversations', 'sellerReviews', 'memberships', 'partRequests', 'watches', 'searchMisses', 'crm', 'questions', 'workshops'];
 async function makeBackup() {
   const collections: Record<string, any[]> = {};
   for (const c of ALL_COLLECTIONS) collections[c] = await listRecords(c);
