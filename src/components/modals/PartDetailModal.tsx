@@ -191,7 +191,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
             </div>
             <div>
               <span className="text-[11px] font-bold text-amber-400 tracking-wider uppercase">
-                {isKg ? 'KGzone • Автотетик паспорту' : 'KGzone • Паспорт автозапчасти'}
+                {isKg ? 'KGzone • Тетик жөнүндө' : 'KGzone • Подробнее о запчасти'}
               </span>
               <div className="text-xs text-neutral-400 flex items-center gap-2 flex-wrap">
                 {[

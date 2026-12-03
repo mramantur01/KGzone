@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({
               onChange={(e) => setSelectedCity(e.target.value)}
               className="bg-transparent text-white font-medium focus:outline-hidden cursor-pointer"
             >
-              <option value="Все регионы" className="bg-neutral-900 text-white">Кыргызстан (Бардык аймактар)</option>
+              <option value="Все регионы" className="bg-neutral-900 text-white">Кыргызстан (все регионы)</option>
               <RegionFilterOptions optionClassName="bg-neutral-900 text-white" />
             </select>
           </div>

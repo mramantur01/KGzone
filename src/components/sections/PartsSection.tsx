@@ -1574,7 +1574,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           <div className="absolute inset-0 bg-neutral-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                             <div className="px-3 py-1.5 rounded-xl bg-neutral-900/90 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg">
                               <Eye size={14} />
-                              <span>{isKg ? 'Паспорт жана видео' : 'Паспорт & видео'}</span>
+                              <span>{isKg ? 'Кененирээк жана видео' : 'Подробнее и видео'}</span>
                             </div>
                           </div>
                         </div>
@@ -1686,10 +1686,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         <div className="grid grid-cols-2 gap-1.5">
                           <button
                             onClick={() => setSelectedPartForDetail(part)}
-                            className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                            className="py-2 px-1 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-1 cursor-pointer"
                           >
                             <Eye size={13} className="shrink-0 hidden min-[1380px]:block" />
-                            <span>Паспорт</span>
+                            <span>Подробнее</span>
                           </button>
 
                           {cartLines.some((l) => l.partId === part.id) ? (
@@ -1703,7 +1703,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           ) : (
                             <button
                               onClick={() => { if (!demoBlocked(part)) addToCart(part.id); }}
-                              className="py-2 px-1 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
+                              className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                             >
                               <ShoppingBag size={13} className="shrink-0 hidden min-[1380px]:block" />
                               <span>В корзину</span>
@@ -1836,15 +1836,15 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
                           <button
                             onClick={() => setSelectedPartForDetail(part)}
-                            className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors shadow-md"
                           >
                             <Eye size={13} />
-                            <span>Паспорт</span>
+                            <span>Подробнее</span>
                           </button>
 
                           <button
                             onClick={() => orderPart(part)}
-                            className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors shadow-md"
+                            className="px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <ShoppingBag size={13} />
                             <span>Заказ</span>

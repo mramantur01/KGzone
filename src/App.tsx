@@ -124,6 +124,16 @@ function accountToProfile(a: Account | null): UserProfile {
   };
 }
 
+/** Dark from 19:00 to 07:00 by the device clock (the same rule is in index.html) */
+const isNightNow = () => { const h = new Date().getHours(); return h >= 19 || h < 7; };
+/** The visitor's own pick, if they ever pressed the theme button */
+const themeChoice = (): boolean | null => {
+  try {
+    const saved = localStorage.getItem('kgz-theme-choice');
+    return saved ? saved === 'dark' : null;
+  } catch { return null; }
+};
+
 export default function App() {
   // Listings = approved cars from the database + built-in demo listings (demo edits stay local)
   const storeCars = useCars();
@@ -146,17 +156,33 @@ export default function App() {
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(INITIAL_REGISTERED_USERS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(INITIAL_SITE_SETTINGS);
   const [currency, setCurrency] = useState<Currency>('USD');
-  // ?lang=kg (Kyrgyz pages for Google) opens the site in Kyrgyz
-  const [language, setLanguage] = useState<Language>(() =>
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lang') === 'kg' ? 'kg' : 'ru');
-  // Theme: the visitor's choice is remembered; the first visit follows the phone / computer setting
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+  // The language the visitor picked is remembered; ?lang=kg (Kyrgyz pages for Google) opens the site in Kyrgyz
+  const [language, setLanguageState] = useState<Language>(() => {
+    if (typeof window === 'undefined') return 'ru';
+    if (new URLSearchParams(window.location.search).get('lang') === 'kg') return 'kg';
     try {
-      const saved = localStorage.getItem('kgz-theme');
-      if (saved) return saved === 'dark';
+      const saved = localStorage.getItem('kgz-lang');
+      if (saved === 'kg' || saved === 'en') return saved;
     } catch { /* storage unavailable */ }
-    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    return 'ru';
   });
+  const setLanguage = (next: Language) => {
+    try { localStorage.setItem('kgz-lang', next); } catch { /* storage unavailable */ }
+    setLanguageState(next);
+  };
+  // Theme: light by day and dark at night by the visitor's clock, until they press the button themselves
+  const [darkMode, setDarkModeState] = useState<boolean>(() => themeChoice() ?? isNightNow());
+  const setDarkMode = (next: boolean) => {
+    try { localStorage.setItem('kgz-theme-choice', next ? 'dark' : 'light'); } catch { /* storage unavailable */ }
+    setDarkModeState(next);
+  };
+  // An open page switches by itself in the morning and in the evening
+  React.useEffect(() => {
+    const check = () => { if (themeChoice() === null) setDarkModeState(isNightNow()); };
+    const timer = window.setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, []);
   const [selectedCity, setSelectedCity] = useState<string>('Все регионы');
   const [activeTab, setActiveTab] = useState<string>(INITIAL_ROUTE.tab);
   const [partsRoute, setPartsRoute] = useState<Route | null>(INITIAL_ROUTE.tab === 'parts' ? INITIAL_ROUTE : null);
@@ -191,7 +217,6 @@ export default function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
-    try { localStorage.setItem('kgz-theme', darkMode ? 'dark' : 'light'); } catch { /* storage unavailable */ }
   }, [darkMode]);
 
   // Keep <html lang> in sync with the site language (ISO code for Kyrgyz is "ky")
@@ -644,7 +669,7 @@ export default function App() {
                     </div>
                   </div>
                   <span className="text-xs font-bold text-emerald-300 hover:underline shrink-0">
-                    Текшерүү →
+                    {isKg ? 'Текшерүү →' : 'Проверить →'}
                   </span>
                 </div>
 
@@ -748,7 +773,7 @@ export default function App() {
             {/* Орнаментальный разделитель перед футером */}
             <KyrgyzSectionDivider
               title={isKg ? 'Кыргызстандагы эң ишенимдүү автобазар' : 'Все автомобили Кыргызстана на одном портале'}
-              subtitle="Бишкек, Ош, РИОМ-АВТО, Кудайберген жана бардык облустар"
+              subtitle={isKg ? 'Бишкек, Ош, РИОМ-АВТО, Кудайберген жана бардык облустар' : 'Бишкек, Ош, РИОМ-АВТО, Кудайберген и все области'}
             />
           </div>
         )}
