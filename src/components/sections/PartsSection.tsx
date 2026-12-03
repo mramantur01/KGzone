@@ -44,6 +44,7 @@ import { PartOrderModal } from '../modals/PartOrderModal';
 import { PartSellerPortalModal } from '../modals/PartSellerPortalModal';
 import { AllBrandsModal } from '../common/AllBrandsModal';
 import { PartsSliderBanner } from './PartsSliderBanner';
+import { ContactModal } from '../modals/ContactModal';
 import { AdBannerSlot } from '../common/AdBannerSlot';
 import type { AdBanner } from '../../data/adBanners';
 import { useBanner } from '../../api/banner';
@@ -287,10 +288,13 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   }, [preset]);
 
   // Track revealed phone numbers (anti-spam Drom feature)
-  const [revealedPhones, setRevealedPhones] = useState<Record<string, boolean>>({});
 
-  const toggleRevealPhone = (partId: string) => {
-    setRevealedPhones((prev) => ({ ...prev, [partId]: true }));
+  // The window with the seller's number
+  const [contactPart, setContactPart] = useState<AutoPartItem | null>(null);
+  const showContacts = (part: AutoPartItem) => {
+    if (demoBlocked(part)) return;
+    recordContact('part', part.id, 'call');
+    setContactPart(part);
   };
 
   // Modals state
@@ -1718,15 +1722,15 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                             <MessageCircle size={13} />
                             <span>WhatsApp</span>
                           </button>
-                          <a
-                            href={'tel:+' + part.sellerPhone.replace(/[^0-9]/g, '')}
-                            onClick={(e) => { if (demoBlocked(part)) e.preventDefault(); else recordContact('part', part.id, 'call'); }}
+                          <button
+                            type="button"
+                            onClick={() => showContacts(part)}
                             className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                             title="Позвонить продавцу"
                           >
                             <Phone size={13} />
                             <span>{isKg ? 'Чалуу' : 'Звонок'}</span>
-                          </a>
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1741,8 +1745,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                 {withFeedAds(shownParts, 8).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} rows />;
                   const priceUsd = Math.round(part.priceKgs / USD_TO_KGS_RATE);
-                  const isPhoneRevealed = !!revealedPhones[part.id];
-                  const cleanPhone = part.sellerPhone.replace(/[^0-9]/g, '');
 
                   return (
                     <div
@@ -1814,25 +1816,14 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
                         <div className="flex items-center gap-2">
                           {/* Click to reveal phone (Drom feature) */}
-                          {!isPhoneRevealed ? (
-                            <button
-                              onClick={() => { if (!demoBlocked(part)) toggleRevealPhone(part.id); }}
-                              className="px-2.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                              title="Показать номер продавца"
-                            >
-                              <Phone size={13} className="text-emerald-400" />
-                              <span>{isKg ? 'Телефон' : 'Показать тел.'}</span>
-                            </button>
-                          ) : (
-                            <a
-                              href={`tel:${cleanPhone}`}
-                              onClick={() => recordContact('part', part.id, 'call')}
-                              className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-mono font-bold text-xs flex items-center gap-1 transition-colors"
-                            >
-                              <Phone size={13} />
-                              <span>{part.sellerPhone}</span>
-                            </a>
-                          )}
+                          <button
+                            onClick={() => showContacts(part)}
+                            className="px-2.5 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                            title="Показать номер продавца"
+                          >
+                            <Phone size={13} className="text-emerald-400" />
+                            <span>{isKg ? 'Телефон' : 'Показать тел.'}</span>
+                          </button>
 
                           <button
                             onClick={() => setSelectedPartForDetail(part)}
@@ -1877,6 +1868,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
       </div>
 
       {/* 5. DETAILED PART MODAL WITH REVEAL PHONE, COMPATIBILITY, AND SIMILAR PARTS */}
+      {contactPart && <ContactModal part={contactPart} language={language} onClose={() => setContactPart(null)} />}
+
       {selectedPartForDetail && (
         <PartDetailModal
           part={selectedPartForDetail}

@@ -1,5 +1,6 @@
 import { backdropClose } from '../../utils/backdrop';
 import { DetailAdStrip } from '../ads/AdSpots';
+import { ContactModal } from './ContactModal';
 import { partTitle, partDescription } from '../../utils/partText';
 
 /** 1 просмотр, 2 просмотра, 5 просмотров */
@@ -107,9 +108,11 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
   };
 
   const isDemo = isDemoListing(part.id);
+  const [showContacts, setShowContacts] = useState(false);
   const handleRevealPhone = () => {
     if (isDemo) return;
     setIsPhoneRevealed(true);
+    setShowContacts(true);
     recordContact('part', part.id, 'call');
   };
 
@@ -568,6 +571,8 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                 />
               </div>
 
+              {showContacts && <ContactModal part={part} language={language} onClose={() => setShowContacts(false)} />}
+
               <PartQuestions partId={part.id} />
 
               {/* VERIFIED SELLER & CONTAINER CARD (Requirements 2 & 5) */}
@@ -614,19 +619,20 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                       className="py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md"
                     >
                       <Phone size={14} />
-                      <span>{isKg ? 'Телефонду көрсөтүү' : 'Показать телефон'}</span>
+                      <span>{isKg ? 'Номерди көрсөтүү' : 'Показать номер'}</span>
                       <span className="font-mono text-emerald-200 text-[11px]">
                         {part.sellerPhone.slice(0, 8)}•• ••
                       </span>
                     </button>
                   ) : (
-                    <a
-                      href={`tel:${cleanPhone}`}
-                      className="py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-mono font-bold text-xs flex items-center gap-2 transition-colors"
+                    <button
+                      type="button"
+                      onClick={() => setShowContacts(true)}
+                      className="py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-mono font-bold text-xs flex items-center gap-2 transition-colors cursor-pointer"
                     >
                       <Phone size={14} className="text-emerald-300" />
                       <span>{part.sellerPhone}</span>
-                    </a>
+                    </button>
                   )}
 
                   {part.paymentMethods?.length ? (
