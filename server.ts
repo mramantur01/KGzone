@@ -237,7 +237,9 @@ async function tgCall(method: string, body: Record<string, unknown>): Promise<an
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) return null;
   try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    // local tests only: a pretend Telegram instead of the real one
+    const apiBase = (process.env.KGZ_TEST_CODES === '1' && !process.env.VERCEL && process.env.TELEGRAM_API_BASE) || 'https://api.telegram.org';
+    const r = await fetch(`${apiBase}/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -5449,7 +5451,34 @@ async function handleTelegramUpdate(update: any) {
     if (u) await updateRecord<UserRecord>('users', u.id, { telegramChatId: undefined });
     return void await tgSend(chatId, 'Уведомления отключены. Подключить снова можно в Личном кабинете KGzone.');
   }
-  await tgSend(chatId, `Это бот уведомлений KGzone. Чтобы подключить его, откройте ${SITE_URL}/kabinet и нажмите «Подключить Telegram».`);
+  await supportMessage(msg, chatId, text, users);
+}
+
+// «Написать нам»: what people write to the bot is passed to the site owner; the owner presses
+// «Ответить» on it and the bot sends the answer back. The owner's own account stays hidden.
+const supportKey = (messageId: number | string) => `kgzone:support:${messageId}`;
+
+async function supportMessage(msg: any, chatId: string, text: string, users: UserRecord[]) {
+  const ownerChat = users.find((u) => u.isOwner && !u.blocked && u.telegramChatId)?.telegramChatId;
+  if (ownerChat && chatId === String(ownerChat)) {
+    const to = msg.reply_to_message ? await kvGet<string>(supportKey(msg.reply_to_message.message_id)) : null;
+    if (!to) return void await tgSend(chatId, 'Чтобы ответить человеку, нажмите «Ответить» на его сообщении и напишите текст.');
+    const sent = await tgCall('copyMessage', { chat_id: String(to), from_chat_id: chatId, message_id: msg.message_id });
+    return void await tgSend(chatId, sent?.ok ? '✅ Ответ отправлен.' : 'Не получилось отправить: человек мог остановить бота.');
+  }
+  if (/^\/start(\s+help)?$/.test(text)) {
+    return void await tgSend(chatId, `Здравствуйте! Это KGzone. Напишите ваш вопрос одним сообщением — мы ответим здесь же.\n\nУведомления об объявлениях подключаются в кабинете: ${SITE_URL}/kabinet`);
+  }
+  if (!ownerChat) return void await tgSend(chatId, `Сейчас не получается принять сообщение. Напишите позже или откройте ${SITE_URL}`);
+  if (tooMany(`support:${chatId}`, 20, 60 * 60_000)) return void await tgSend(chatId, 'Слишком много сообщений. Напишите позже.');
+  const from = msg.from || {};
+  const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'без имени';
+  const known = users.find((u) => u.telegramChatId === chatId);
+  const head = await tgSend(ownerChat, `💬 Вопрос в поддержку\nОт: ${name}${from.username ? ` (@${from.username})` : ''}${known ? `\nНа сайте: ${known.name}, ${known.phone}` : ''}\n\nЧтобы ответить, нажмите «Ответить» на этом или следующем сообщении.`);
+  // copied as it is, so photos and voice messages arrive too
+  const copy = await tgCall('copyMessage', { chat_id: String(ownerChat), from_chat_id: chatId, message_id: msg.message_id });
+  for (const id of [head?.result?.message_id, copy?.result?.message_id]) if (id) await kvSet(supportKey(id), chatId);
+  await tgSend(chatId, copy?.ok ? 'Спасибо! Сообщение получено, мы ответим здесь.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
 }
 
 app.get('/api/admin/telegram-channel', requirePerm('settings'), (_req: Request, res: Response) => {

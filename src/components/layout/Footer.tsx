@@ -1,4 +1,4 @@
-import { siteWhatsApp } from '../../config/site';
+import { siteWhatsApp, siteTelegram } from '../../config/site';
 import { InstallAppButton } from '../common/InstallAppButton';
 import React from 'react';
 import { ShyrdakRibbon, KochkorMuyuzIcon, TundukIcon } from '../ornaments/KyrgyzOrnaments';
@@ -60,6 +60,13 @@ export const Footer: React.FC<FooterProps> = ({
               <TundukIcon size={18} color="#FBBF24" />
               <span className="font-semibold text-white">Бишкек · Ош · Кыргызстан</span>
             </div>
+
+            {siteTelegram && (
+              <a href={siteTelegram} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-3 py-1.5 mr-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold text-xs transition-colors">
+                <MessageCircle size={14} />
+                <span>Написать нам в Telegram</span>
+              </a>
+            )}
 
             {/* Быстрая связь в WhatsApp */}
             {siteWhatsApp('Здравствуйте! Хочу обратиться в поддержку KGzone') && (
