@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { CityOptions } from '../common/CityOptions';
 import React, { useEffect, useState } from 'react';
 import { X, Loader2, User, Building2, Eye, EyeOff, KeyRound, Send, CheckCircle2 } from 'lucide-react';
@@ -18,6 +19,7 @@ const inputCls = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded
 const labelCls = 'block text-xs font-bold text-slate-700 mb-1';
 
 export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab = 'login', onSuccess }) => {
+  useBackClose(isOpen, onClose);
   const [tab, setTab] = useState<'login' | 'register' | 'forgot' | 'owner'>(initialTab);
   const [ownerKey, setOwnerKey] = useState('');
   const [ownerCode, setOwnerCode] = useState('');

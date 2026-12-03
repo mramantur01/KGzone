@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { backdropClose } from '../../utils/backdrop';
 import { partOrder } from '../../utils/waMessages';
 import React, { useState } from 'react';
@@ -39,6 +40,7 @@ export const PartOrderModal: React.FC<PartOrderModalProps> = ({
   onOrderSuccess,
   onNavigateToCabinet,
 }) => {
+  useBackClose(true, onClose);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('+996 ');
   const [deliveryType, setDeliveryType] = useState<'pickup' | 'bishkek' | 'regions'>('pickup');

@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { backdropClose } from '../../utils/backdrop';
 import React from 'react';
 import { Car, Currency, Language } from '../../types/car';
@@ -24,6 +25,7 @@ export const FavoritesModal: React.FC<FavoritesModalProps> = ({
   onRemoveFavorite,
   onSelectCar,
 }) => {
+  useBackClose(isOpen, onClose);
   if (!isOpen) return null;
 
   const isKg = language === 'kg';

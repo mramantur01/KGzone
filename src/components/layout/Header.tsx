@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { RegionFilterOptions } from '../common/CityOptions';
 import { requestSignIn } from '../../api/chat';
 import { OwnerCrown } from '../common/OwnerBadge';
@@ -73,6 +74,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCabinetAuth,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useBackClose(mobileMenuOpen, () => setMobileMenuOpen(false));
   const headerRef = useRef<HTMLElement>(null);
   // The phone menu folds by itself: a tap anywhere outside it, the Esc key, or moving to another page
   useEffect(() => {

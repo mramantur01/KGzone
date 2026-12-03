@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import React, { useState } from 'react';
 import { X, ShieldCheck, Search, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Language } from '../../types/car';
@@ -32,6 +33,7 @@ const CHECKLIST = [
 ];
 
 export const CarCheckModal: React.FC<CarCheckModalProps> = ({ isOpen, onClose }) => {
+  useBackClose(isOpen, onClose);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);

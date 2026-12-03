@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { CityOptions } from '../common/CityOptions';
 import { KG_CITIES } from '../../data/regions';
 import { backdropClose } from '../../utils/backdrop';
@@ -73,6 +74,7 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
   existingParts,
   onUpdatePartStock,
 }) => {
+  useBackClose(true, onClose);
 
   const isKg = language === 'kg';
   const [activeTab, setActiveTab] = useState<'upload' | 'cabinet' | 'orders'>('upload');

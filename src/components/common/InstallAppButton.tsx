@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, PlusSquare, X, MoreVertical, MoreHorizontal, Copy, Check, ArrowDown, ArrowUp } from 'lucide-react';
@@ -82,7 +83,11 @@ async function startInstall(): Promise<boolean> {
       await saved.prompt();
       const r = await saved.userChoice.catch(() => ({ outcome: '' }));
       if (r.outcome === 'accepted') markInstalled();
-    } catch { /* the browser refused (no user tap) */ }
+    } catch {
+      // the browser would not show its own window: show the steps instead of doing nothing
+      saved = null;
+      setHelp(true);
+    }
     saved = null;
     notify();
     return true;
@@ -103,6 +108,7 @@ const Step: React.FC<{ n: number; icon?: React.ReactNode; children: React.ReactN
 const HelpWindow: React.FC = () => {
   const way = installWay();
   const [copied, setCopied] = useState(false);
+  useBackClose(true, () => setHelp(false));
   const copy = async () => {
     try { await navigator.clipboard.writeText(location.origin + '/'); setCopied(true); } catch {
       const t = document.createElement('textarea'); t.value = location.origin + '/'; document.body.appendChild(t); t.select();

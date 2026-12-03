@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Phone, MessageCircle, Copy, Check, ChevronRight } from 'lucide-react';
@@ -17,6 +18,7 @@ interface Props {
 
 /** The seller's number in a window of its own: call, WhatsApp, copy, a QR for the phone, «sold?» */
 export const ContactModal: React.FC<Props> = ({ part, language, onClose }) => {
+  useBackClose(true, onClose);
   const [copied, setCopied] = useState(false);
   const [sold, setSold] = useState<'idle' | 'ask' | 'busy' | 'done' | 'error'>('idle');
   const digits = part.sellerPhone.replace(/[^0-9]/g, '');

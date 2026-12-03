@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { backdropClose } from '../../utils/backdrop';
 import React, { useRef, useState } from 'react';
 import { Car, Language, UserProfile } from '../../types/car';
@@ -28,6 +29,7 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
   language,
   currentUser,
 }) => {
+  useBackClose(isOpen, onClose);
   const isKg = language === 'kg';
   useCarCatalog();
 

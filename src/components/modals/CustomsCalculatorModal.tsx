@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { backdropClose } from '../../utils/backdrop';
 import React, { useState } from 'react';
 import { USD_TO_KGS_RATE } from '../../data/mockData';
@@ -16,6 +17,7 @@ export const CustomsCalculatorModal: React.FC<CustomsCalculatorModalProps> = ({
   onClose,
   language,
 }) => {
+  useBackClose(isOpen, onClose);
   const [fuelType, setFuelType] = useState<'petrol' | 'diesel' | 'hybrid' | 'electric'>('petrol');
   const [carAge, setCarAge] = useState<'under3' | '3to5' | '5to7' | 'over7'>('3to5');
   const [engineCc, setEngineCc] = useState(2500);

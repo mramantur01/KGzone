@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import { requestSignIn } from '../../api/chat';
 import { rememberOrder } from '../../utils/orderFeedback';
 import type { CartCheckout } from '../../utils/cart';
@@ -55,6 +56,7 @@ export const CartButton: React.FC = () => {
 };
 
 const CartDrawer: React.FC<{ onClose: () => void; autoCheckout?: CartCheckout }> = ({ onClose, autoCheckout }) => {
+  useBackClose(true, onClose);
   const lines = useCart();
   const parts = useParts();
   const { user } = useAuth();

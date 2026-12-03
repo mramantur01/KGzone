@@ -1,3 +1,4 @@
+import { useBackClose } from '../../utils/backClose';
 import React, { useEffect, useRef, useState } from 'react';
 import { backdropClose } from '../../utils/backdrop';
 
@@ -18,6 +19,7 @@ const write = (s: Storage, k: string, v: string) => { try { s.setItem(k, v); } c
 export const StartChoice: React.FC<{ onOpenParts: () => void }> = ({ onOpenParts }) => {
   const [open, setOpen] = useState(false);
   const [remember, setRemember] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const first = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
