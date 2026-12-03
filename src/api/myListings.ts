@@ -40,6 +40,10 @@ export const editMyListing = (kind: ListingKind, id: string, patch: Record<strin
 export const setMyListingStatus = (kind: ListingKind, id: string, status: ListingStatus) =>
   after(call(`/api/my/${kind}/${encodeURIComponent(id)}/status`, { method: 'POST', body: JSON.stringify({ status }) }));
 
+/** «A buyer says it is sold — is that so?» */
+export const answerSoldAsk = (kind: ListingKind, id: string, sold: boolean) =>
+  after(call(`/api/my/${kind}/${encodeURIComponent(id)}/sold-answer`, { method: 'POST', body: JSON.stringify({ sold }) }));
+
 export const raiseMyListing = (kind: ListingKind, id: string) =>
   after(call(`/api/my/${kind}/${encodeURIComponent(id)}/raise`, { method: 'POST' }));
 

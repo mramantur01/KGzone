@@ -2935,12 +2935,30 @@ app.post('/api/my/import', requireUser, asyncRoute(async (req: Request, res: Res
   res.json({ success: true, created, updated, errors, noPhoto, moderation: moderation.status });
 }));
 
+/** The seller has dealt with «is it sold?»: those complaints leave the moderator's queue */
+async function closeSoldReports(listingId: string, status: 'resolved' | 'dismissed') {
+  const open = (await listRecords<any>('reports')).filter((r) => r.listingId === listingId && r.status === 'new' && r.reason === 'Товар уже продан');
+  for (const r of open) await updateRecord('reports', r.id, { status });
+}
+
+app.post('/api/my/:kind/:id/sold-answer', requireUser, asyncRoute(async (req: Request, res: Response) => {
+  const own = await ownListing(req, res);
+  if (!own) return;
+  const sold = req.body?.sold === true;
+  const updated = await updateRecord<any>(own.kind, own.item.id, sold
+    ? { listingStatus: 'sold', statusChangedAt: new Date().toISOString(), soldAsk: undefined }
+    : { soldAsk: undefined });
+  await closeSoldReports(own.item.id, sold ? 'resolved' : 'dismissed');
+  res.json({ success: true, item: updated });
+}));
+
 app.post('/api/my/:kind/:id/status', requireUser, asyncRoute(async (req: Request, res: Response) => {
   const own = await ownListing(req, res);
   if (!own) return;
   const status = ['active', 'inactive', 'sold'].includes(req.body?.status) ? req.body.status : null;
   if (!status) return res.status(400).json({ success: false, error: 'Неверный статус' });
-  const updated = await updateRecord(own.kind, own.item.id, { listingStatus: status, statusChangedAt: new Date().toISOString(), archivedAt: undefined });
+  const updated = await updateRecord(own.kind, own.item.id, { listingStatus: status, statusChangedAt: new Date().toISOString(), archivedAt: undefined, ...(status === 'active' ? {} : { soldAsk: undefined }) });
+  if (status === 'sold') await closeSoldReports(own.item.id, 'resolved');
   res.json({ success: true, item: updated });
 }));
 
@@ -6034,6 +6052,17 @@ app.post('/api/reports', asyncRoute(async (req: Request, res: Response) => {
     ipHash: createHmac('sha256', SESSION_SECRET).update(ip).digest('hex').slice(0, 16),
   };
   await insertRecord('reports', record);
+  // «Товар уже продан»: the seller is asked and answers with one tap in «Мои объявления»
+  if (record.reason === 'Товар уже продан') {
+    try {
+      const coll = kind === 'car' ? 'cars' : 'parts';
+      const listing: any = await getRecord(coll, listingId);
+      if (listing?.ownerId && (listing.listingStatus ?? 'active') === 'active' && !listing.soldAsk) {
+        await updateRecord(coll, listingId, { soldAsk: record.createdAt });
+        await notifyUser(listing.ownerId, `❓ Покупатель говорит, что «${listing.title}» уже продано. Это так?\nОтветьте одним нажатием: ${SITE_URL}/kabinet → Мои объявления`);
+      }
+    } catch (err) { console.warn('[Reports] question to the seller failed:', err); }
+  }
   // 3 open complaints from different people -> back to moderation (hidden from the site)
   const open = (await listRecords<any>('reports')).filter((r) => r.listingId === listingId && r.status === 'new');
   if (new Set(open.map((r) => r.ipHash || r.id)).size >= AUTO_HIDE_REPORTS) {

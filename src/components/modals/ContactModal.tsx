@@ -91,7 +91,7 @@ export const ContactModal: React.FC<Props> = ({ part, language, onClose }) => {
 
         <div className="bg-slate-100 px-5 py-3 text-sm text-center">
           {sold === 'done' ? (
-            <span className="font-semibold text-emerald-700">Спасибо! Мы проверим это объявление.</span>
+            <span className="font-semibold text-emerald-700">Спасибо! Мы спросим у продавца.</span>
           ) : sold === 'ask' || sold === 'busy' || sold === 'error' ? (
             <span className="inline-flex flex-wrap items-center justify-center gap-2">
               <span>{sold === 'error' ? 'Не удалось отправить. Попробуйте ещё раз.' : 'Продавец сказал, что деталь продана?'}</span>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
+import { Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
 import {
-  deleteMyListing, editMyListing, listMyListings, raiseMyListing, setMyListingStatus, setMySale, cancelMySale, releaseMyReservation,
+  deleteMyListing, editMyListing, listMyListings, raiseMyListing, setMyListingStatus, answerSoldAsk, setMySale, cancelMySale, releaseMyReservation,
   type ListingKind, type MyCar, type MyPart,
 } from '../../api/myListings';
 import { uploadPhoto } from '../../api/upload';
@@ -261,7 +261,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
       views: (a, b) => viewsOf(b) - viewsOf(a),
       stock: (a, b) => (isPart(a) ? a.item.stockCount : 0) - (isPart(b) ? b.item.stockCount : 0),
     };
-    return [...list].sort(by[sort]);
+    // rows with a buyer's «is it sold?» question come first
+    return [...list].sort((a, b) => Number(Boolean((b.item as any).soldAsk)) - Number(Boolean((a.item as any).soldAsk)) || by[sort](a, b));
   }, [rows, bucket, query, brand, lowStock, sort]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const pageRows = filtered.slice(page * PAGE, page * PAGE + PAGE);
@@ -532,6 +533,26 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                         <div className="text-xs font-bold text-amber-700">Забронировано до {hhmm(r.item.reservedUntil)} · <button type="button" onClick={() => unreserve(r)} className="underline font-normal cursor-pointer">снять бронь</button></div>
                       )}
                       {b === 'rejected' && <div className="text-xs text-red-600">Отклонено: {item.moderation?.reason || 'не соответствует правилам'}</div>}
+                      {(item as any).soldAsk && !inSoldOrOff && (
+                        <div className="mt-1.5 p-2.5 rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-950">
+                          <div className="text-sm font-bold">Покупатель говорит, что это уже продано. Это так?</div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button type="button" disabled={isBusy} onClick={() => act(r, () => answerSoldAsk(kind, item.id, true), 'Отмечено как проданное')} className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer disabled:opacity-60">Да, продано</button>
+                            <button type="button" disabled={isBusy} onClick={() => act(r, () => answerSoldAsk(kind, item.id, false), 'Спасибо! Объявление остаётся в продаже.')} className="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-black cursor-pointer disabled:opacity-60">Нет, в наличии</button>
+                          </div>
+                        </div>
+                      )}
+                      {/* one big button instead of the menu */}
+                      {!inSoldOrOff && b !== 'rejected' && !(item as any).soldAsk && (
+                        <button type="button" disabled={isBusy} onClick={() => act(r, () => setMyListingStatus(kind, item.id, 'sold'), 'Отмечено как проданное. Ошиблись — откройте «Проданные» и нажмите «Вернуть в продажу».')} className="mt-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60">
+                          <Check size={14} />Продано
+                        </button>
+                      )}
+                      {inSoldOrOff && (
+                        <button type="button" disabled={isBusy} onClick={() => act(r, () => setMyListingStatus(kind, item.id, 'active'), 'Снова в продаже')} className="mt-1.5 px-3.5 py-2 rounded-lg border-2 border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-black cursor-pointer disabled:opacity-60">
+                          Вернуть в продажу
+                        </button>
+                      )}
                       {/* price and stock on phones */}
                       <div className="sm:hidden mt-1.5 flex items-center justify-between gap-2">
                         <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(priceOf(r)) })} className="font-black text-slate-900 text-[15px] whitespace-nowrap text-left cursor-pointer">

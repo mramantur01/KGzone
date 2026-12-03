@@ -5044,5 +5044,11 @@
  "Да, сообщить": "Yes, report",
  "Деталь уже продана? Сообщите нам": "Already sold? Tell us",
  "Не переводите предоплату, пока не увидели деталь": "Do not prepay until you have seen the part",
- "Показать номер": "Show number"
+ "Показать номер": "Show number",
+ "Покупатель говорит, что это уже продано. Это так?": "A buyer says this is already sold. Is that right?",
+ "Да, продано": "Yes, sold",
+ "Спасибо! Объявление остаётся в продаже.": "Thank you! The listing stays on sale.",
+ "Нет, в наличии": "No, still available",
+ "Отмечено как проданное. Ошиблись — откройте «Проданные» и нажмите «Вернуть в продажу».": "Marked as sold. Made a mistake? Open “Sold” and put it back on sale.",
+ "Спасибо! Мы спросим у продавца.": "Thank you! We will ask the seller."
 }
