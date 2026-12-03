@@ -75,6 +75,8 @@ export const PartsSliderBanner: React.FC<PartsSliderBannerProps> = ({
   const total = offset + ads.length;
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  // The parts catalog has three big buttons on the first slide; other pages keep their three blocks
+  const hero = !offers && place === 'parts';
   useEffect(() => { if (current >= total) setCurrent(0); }, [current, total]);
   useEffect(() => {
     if (paused || total < 2) return;
@@ -191,9 +193,34 @@ export const PartsSliderBanner: React.FC<PartsSliderBannerProps> = ({
       <div className="relative h-1.5 w-full bg-gradient-to-r from-red-600 via-amber-400 to-red-600" />
 
       {/* All slides share one grid cell, so the banner keeps the height of the tallest slide */}
-      <div className="relative grid">
+      <div className={`relative grid ${total > 1 ? 'pb-11 sm:pb-0' : ''}`}>
       {banner.showOffers && (
       <div aria-hidden={current !== 0} className={`[grid-area:1/1] transition-opacity duration-500 ${current === 0 ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none'}`}>
+      {hero ? (
+      <div className="relative h-full grid grid-cols-1 sm:grid-cols-3 content-center gap-2 sm:gap-3 p-3 sm:p-5 sm:pt-14">
+        {[
+          { key: 'vin', Icon: Car, tone: 'border-l-red-500 text-red-400', title: isKg ? 'VIN боюнча издөө' : 'Поиск по VIN', action: isKg ? 'VIN киргизүү' : 'Ввести VIN', run: onFocusVin },
+          { key: 'oem', Icon: Layers, tone: 'border-l-emerald-500 text-emerald-400', title: isKg ? 'Номер боюнча издөө' : 'Поиск по номеру', action: isKg ? 'OEM киргизүү' : 'Ввести OEM', run: onFocusSearch },
+          { key: 'sell', Icon: Store, tone: 'border-l-amber-400 text-amber-400', title: isKg ? 'Тетик сатуу' : 'Продать запчасть', action: isKg ? 'Акысыз' : 'Бесплатно', run: onOpenSellerRegistration },
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            tabIndex={current === 0 ? 0 : -1}
+            onClick={t.run}
+            className={`group flex sm:flex-col items-center sm:items-start gap-3 text-left rounded-xl border border-neutral-800 border-l-4 bg-neutral-900 hover:bg-neutral-800 px-4 py-3 sm:p-5 cursor-pointer transition-colors ${t.tone}`}
+          >
+            <t.Icon size={30} className="shrink-0" />
+            <span className="flex-1">
+              <span className="block text-base sm:text-xl font-black text-white leading-tight">{t.title}</span>
+              <span className="mt-1 sm:mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-neutral-300 group-hover:text-white">
+                {t.action}<ArrowRight size={14} />
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      ) : (
       <div className="relative grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-neutral-800">
         {slides.map((sl) => (
           <div key={sl.id} className="relative overflow-hidden px-4 py-3 sm:p-5 flex flex-col">
@@ -238,6 +265,7 @@ export const PartsSliderBanner: React.FC<PartsSliderBannerProps> = ({
           </div>
         ))}
       </div>
+      )}
       </div>
       )}
 
@@ -278,7 +306,7 @@ export const PartsSliderBanner: React.FC<PartsSliderBannerProps> = ({
 
       {/* Slide controls */}
       {total > 1 && (
-        <div className="absolute z-20 top-4 right-4 flex items-center gap-2">
+        <div className="absolute z-20 bottom-2 right-3 sm:bottom-auto sm:top-4 sm:right-4 flex items-center gap-2">
           <span className="text-[11px] font-mono font-bold text-neutral-400">{pad(current + 1)} / {pad(total)}</span>
           <div className="flex items-center gap-1.5">
             {Array.from({ length: total }, (_, i) => (

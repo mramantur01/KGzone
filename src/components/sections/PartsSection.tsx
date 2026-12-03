@@ -917,7 +917,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto relative z-10">
+      <div className="max-w-[1440px] mx-auto relative z-10">
         
         {/* TOP ACTION BAR: HEADING & ACTIONS */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 py-2 border-y border-neutral-850">
@@ -1428,7 +1428,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           
           {/* SIDEBAR: advertising slots (see src/data/adBanners.ts). The column stretches to the
               catalog's height; the last slot sticks to the screen in the remaining space. */}
-          <div className="hidden lg:flex lg:col-span-3 flex-col gap-4">
+          <div className="hidden lg:flex lg:col-span-2 flex-col gap-4">
             <AdBannerSlot track banners={sideAds('top')} />
             {(['box1', 'box2', 'box3'] as SideSlot[]).map((slot, i) => (
               <AdBannerSlot track key={slot} banners={sideAds(slot)} variant="box" intervalMs={7000 + i * 1500} />
@@ -1439,7 +1439,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           </div>
 
           {/* LISTINGS CONTAINER (9 cols on desktop) */}
-          <div className="lg:col-span-9">
+          <div className="lg:col-span-10">
             <MyRequestsStrip />
             {selectedBrand && selectedModel && (
               <button
@@ -1505,7 +1505,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             ) : viewMode === 'grid' ? (
               
               /* 1. GRID VIEW */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                 {withFeedAds(shownParts, 9).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} />;
                   const priceUsd = Math.round(part.priceKgs / USD_TO_KGS_RATE);
@@ -1514,12 +1514,12 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                   return (
                     <div
                       key={part.id}
-                      className="bg-neutral-900/95 border border-neutral-800 hover:border-neutral-700 rounded-3xl p-4 flex flex-col justify-between transition-all group shadow-xl hover:shadow-2xl relative overflow-hidden"
+                      className="bg-neutral-900/95 border border-neutral-800 hover:border-neutral-700 min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all group shadow-xl hover:shadow-2xl relative overflow-hidden"
                     >
                       <div>
                         {/* Image & Badges */}
                         <div
-                          className="relative h-44 rounded-2xl overflow-hidden mb-3 bg-neutral-950 cursor-pointer"
+                          className="relative h-36 rounded-xl overflow-hidden mb-2 bg-neutral-950 cursor-pointer"
                           onClick={() => setSelectedPartForDetail(part)}
                         >
                           <img
@@ -1540,10 +1540,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           </button>
 
                           {isVip(part) && (
-                            <span className="absolute bottom-2.5 right-12 z-10 px-2 py-0.5 rounded-lg bg-amber-400 text-neutral-950 text-[10px] font-black">VIP</span>
+                            <span className="absolute top-9 right-2 z-10 px-2 py-0.5 rounded-lg bg-amber-400 text-neutral-950 text-[10px] font-black">VIP</span>
                           )}
                           {isDemoListing(part.id) && (
-                            <span className="absolute bottom-2.5 right-12 z-10 px-2 py-0.5 rounded-lg bg-slate-200 text-slate-800 text-[10px] font-black" title={DEMO_NOTICE}>
+                            <span className="absolute top-9 right-2 z-10 px-2 py-0.5 rounded-lg bg-slate-200 text-slate-800 text-[10px] font-black" title={DEMO_NOTICE}>
                               Пример
                             </span>
                           )}
@@ -1558,16 +1558,16 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
                           {/* Compression video badge */}
                           {part.hasCompressionVideo && (
-                            <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-red-950/90 backdrop-blur-md text-red-300 text-[10px] font-bold border border-red-700 flex items-center gap-1 shadow-sm">
+                            <span className="absolute top-[60px] right-2 px-2 py-0.5 rounded-lg bg-red-950/90 backdrop-blur-md text-red-300 text-[10px] font-bold border border-red-700 flex items-center gap-1 shadow-sm">
                               <Video size={11} className="text-red-400" />
                               <span>{part.compressionBar ? `${part.compressionBar} bar ` : ''}видео</span>
                             </span>
                           )}
 
                           {/* Location badge */}
-                          <span className="absolute bottom-2.5 left-2.5 bg-neutral-950/90 backdrop-blur-md text-neutral-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-neutral-800 flex items-center gap-1">
-                            <MapPin size={11} className="text-red-400" />
-                            <span>{part.market}: {part.containerInfo || part.storeLocation}</span>
+                          <span className="absolute bottom-2.5 left-2 right-12 bg-neutral-950/90 backdrop-blur-md text-neutral-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-neutral-800 flex items-center gap-1">
+                            <MapPin size={11} className="text-red-400 shrink-0" />
+                            <span className="truncate" title={`${part.market}: ${part.containerInfo || part.storeLocation}`}>{part.market}: {part.containerInfo || part.storeLocation}</span>
                           </span>
 
                           {/* Hover hint */}
@@ -1580,17 +1580,17 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         </div>
 
                         {/* OEM Part Number Bar */}
-                        <div className="flex items-center justify-between bg-neutral-950/90 px-3 py-1.5 rounded-xl border border-neutral-800 mb-2">
-                          <span className="text-[10px] text-neutral-400">OEM Артикул:</span>
+                        <div className="flex items-center justify-between gap-1 bg-neutral-950/90 px-2 py-1 rounded-lg border border-neutral-800 mb-2 min-w-0">
+                          <span className="text-[10px] text-neutral-400 shrink-0">OEM:</span>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               handleCopyOEM(part.partNumber);
                             }}
-                            className="font-mono font-bold text-xs text-amber-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                            className="font-mono font-bold text-[11px] text-amber-400 hover:text-white flex items-center gap-1 transition-colors cursor-pointer min-w-0"
                             title="Скопировать OEM артикул"
                           >
-                            <span>{part.partNumber}</span>
+                            <span className="truncate">{part.partNumber}</span>
                             {isCopied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} className="opacity-70" />}
                           </button>
                         </div>
@@ -1598,7 +1598,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         {/* Title */}
                         <h3
                           onClick={() => setSelectedPartForDetail(part)}
-                          className="font-bold text-sm text-white line-clamp-2 mb-1 group-hover:text-amber-400 transition-colors cursor-pointer leading-snug"
+                          className="font-bold text-[13px] text-white line-clamp-2 mb-1 group-hover:text-amber-400 transition-colors cursor-pointer leading-snug"
                         >
                           {partTitle(part, language)}
                         </h3>
@@ -1634,9 +1634,9 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
                       {/* BOTTOM: PRICE, STOCK & ACTIONS */}
                       <div className="pt-3 border-t border-neutral-800/80">
-                        <div className="flex items-baseline justify-between mb-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-1 gap-y-1 mb-2">
                           <div>
-                            <div className="text-lg font-black text-emerald-400 leading-none">
+                            <div className="text-base font-black text-emerald-400 leading-none">
                               {part.priceKgs.toLocaleString()} сом
                             </div>
                             {part.oldPriceKgs ? (
@@ -1683,36 +1683,36 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           </div>
                         )}
                         {/* Action buttons */}
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-1.5">
                           <button
                             onClick={() => setSelectedPartForDetail(part)}
-                            className="py-2.5 px-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                            className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <Eye size={13} />
+                            <Eye size={13} className="shrink-0 hidden min-[1380px]:block" />
                             <span>Паспорт</span>
                           </button>
 
                           {cartLines.some((l) => l.partId === part.id) ? (
                             <button
                               onClick={() => openCart()}
-                              className="py-2.5 px-2 bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
+                              className="py-2 px-1 bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
                             >
-                              <ShoppingBag size={13} />
+                              <ShoppingBag size={13} className="shrink-0 hidden min-[1380px]:block" />
                               <span>В корзине</span>
                             </button>
                           ) : (
                             <button
                               onClick={() => { if (!demoBlocked(part)) addToCart(part.id); }}
-                              className="py-2.5 px-2 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
+                              className="py-2 px-1 bg-red-600 hover:bg-red-500 text-white font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
                             >
-                              <ShoppingBag size={13} />
+                              <ShoppingBag size={13} className="shrink-0 hidden min-[1380px]:block" />
                               <span>В корзину</span>
                             </button>
                           )}
 
                           <button
                             onClick={() => handleWhatsAppOrder(part)}
-                            className="py-2.5 px-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            className="py-2 px-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
                             title="Написать продавцу в WhatsApp"
                           >
                             <MessageCircle size={13} />
@@ -1721,7 +1721,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           <a
                             href={'tel:+' + part.sellerPhone.replace(/[^0-9]/g, '')}
                             onClick={(e) => { if (demoBlocked(part)) e.preventDefault(); else recordContact('part', part.id, 'call'); }}
-                            className="py-2.5 px-2 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                             title="Позвонить продавцу"
                           >
                             <Phone size={13} />

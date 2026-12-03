@@ -5017,5 +5017,15 @@
  "Главная страница": "Home page",
  "Автомобили в продаже": "Cars for sale",
  "Поиск по VIN и номеру детали": "Search by VIN and part number",
- "Запомнить мой выбор": "Remember my choice"
+ "Запомнить мой выбор": "Remember my choice",
+ "Найдите запчасть для своей машины": "Find a part for your car",
+ "По VIN, номеру кузова или номеру детали": "By VIN, body number or part number",
+ "VIN, номер кузова или детали": "VIN, body or part number",
+ "VIN, номер кузова или OEM": "VIN, body number or OEM",
+ "Найти": "Search",
+ "Продаёте запчасти? Разместите бесплатно": "Selling parts? List them for free",
+ "Поиск по VIN": "Search by VIN",
+ "Поиск по номеру": "Search by number",
+ "Ввести OEM": "Enter OEM",
+ "Бесплатно": "Free"
 }
