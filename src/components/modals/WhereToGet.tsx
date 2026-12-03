@@ -1,7 +1,7 @@
 import React from 'react';
 import { MapPin, Package, Phone, Store, Truck, Footprints, MessageCircle, Navigation, ExternalLink } from 'lucide-react';
 import type { AutoPartItem } from '../../types/car';
-import { addToCart, inCart, openCart } from '../../utils/cart';
+import { addToCart, inCart, openCart, guestToSignUp } from '../../utils/cart';
 import { openShop } from '../../seo/routes';
 
 interface Props {
@@ -34,6 +34,7 @@ export const WhereToGet: React.FC<Props> = ({ part, isKg, isDemo, phoneRevealed,
   const deliveryPrice = !delivery ? '' : part.deliveryPriceKgs === 0 ? (isKg ? 'акысыз' : 'бесплатно') : part.deliveryPriceKgs ? `${part.deliveryPriceKgs.toLocaleString('ru-RU')} сом` : (isKg ? 'баасын сатуучу айтат' : 'цену скажет продавец');
   const mapQuery = [market, spot, city || 'Бишкек'].filter(Boolean).join(' ');
   const order = (withDelivery: boolean) => {
+    if (guestToSignUp()) return;
     if (isDemo) { onDemo(); return; }
     if (!inCart(part.id)) addToCart(part.id);
     openCart({ partId: part.id, delivery: withDelivery });

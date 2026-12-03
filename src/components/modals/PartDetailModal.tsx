@@ -19,7 +19,7 @@ import { sameOemOffers } from '../../utils/oemOffers';
 import { partSide, partAxle, SIDE_LABEL, AXLE_LABEL, brandInfo, relatedQueries, setPartNote, usePartNotes } from '../../utils/partExtras';
 import { partHaystack, smartMatch } from '../../utils/smartSearch';
 import { partFitsModel } from '../../utils/partMatching';
-import { addToCart, openCart, useCart } from '../../utils/cart';
+import { addToCart, openCart, useCart, guestToSignUp } from '../../utils/cart';
 import { placeOf } from '../cart/CartDrawer';
 import { PartQuestions } from '../catalog/PartQuestions';
 import { AutoPartItem, BuyerOrder, Currency, Language } from '../../types/car';
@@ -509,6 +509,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <button
                     onClick={() => {
+                      if (guestToSignUp()) return;
                       if (isDemo) { onClose(); onOpenOrder(part); return; }
                       if (!inCartNow) addToCart(part.id);
                       openCart();

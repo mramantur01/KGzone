@@ -17,9 +17,14 @@ const save = (next: CartLine[]) => {
 
 export const useCart = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => lines, () => lines);
 export const inCart = (id: string) => lines.some((l) => l.partId === id);
+/** The cart and orders are for signed-in people: a guest is sent to registration (true = sent) */
+export function guestToSignUp(): boolean {
+  if (isSignedIn()) return false;
+  requestSignIn('Чтобы пользоваться корзиной и заказывать запчасти, зарегистрируйтесь или войдите. Товары в корзине сохранятся.', 'register');
+  return true;
+}
 export function addToCart(id: string, qty = 1) {
-  // The cart is for signed-in people: a guest is sent to registration
-  if (!isSignedIn()) { requestSignIn('Чтобы пользоваться корзиной и заказывать запчасти, зарегистрируйтесь или войдите. Товары в корзине сохранятся.', 'register'); return; }
+  if (guestToSignUp()) return;
   recordContact('part', id, 'cart');
   const cur = lines.find((l) => l.partId === id);
   save(cur ? lines.map((l) => (l.partId === id ? { ...l, qty: Math.min(999, l.qty + qty) } : l)) : [...lines, { partId: id, qty, addedAt: new Date().toISOString() }].slice(-100));

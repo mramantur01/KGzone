@@ -34,7 +34,7 @@ import { MyRequestsStrip } from './RequestPage';
 import { pulse, reportSearchMiss } from '../../api/watches';
 import { partHaystack, smartMatch } from '../../utils/smartSearch';
 import { partSide, partAxle, SIDE_LABEL, AXLE_LABEL, brandInfo, usePartNotes, type Side, type Axle } from '../../utils/partExtras';
-import { addToCart, openCart, useCart } from '../../utils/cart';
+import { addToCart, openCart, useCart, guestToSignUp } from '../../utils/cart';
 import { brandPath, brandModelPath, categoryPath, partPath, setPath, setTitle, slugify, type Route } from '../../seo/routes';
 import { togglePartFavorite, usePartFavorites } from '../../utils/partFavorites';
 import { AutoPartItem, BuyerOrder, Currency, Language } from '../../types/car';
@@ -891,7 +891,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     showToast(DEMO_NOTICE);
     return true;
   };
-  const orderPart = (part: AutoPartItem) => { if (!demoBlocked(part)) setOrderedPart(part); };
+  // A guest goes to registration first, also from example listings
+  const orderPart = (part: AutoPartItem) => { if (!guestToSignUp() && !demoBlocked(part)) setOrderedPart(part); };
 
   const handleWhatsAppOrder = (part: AutoPartItem) => {
     if (demoBlocked(part)) return;
@@ -1706,7 +1707,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                             </button>
                           ) : (
                             <button
-                              onClick={() => { if (!demoBlocked(part)) addToCart(part.id); }}
+                              onClick={() => { if (!guestToSignUp() && !demoBlocked(part)) addToCart(part.id); }}
                               className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                             >
                               <ShoppingBag size={13} className="shrink-0 hidden min-[1380px]:block" />
