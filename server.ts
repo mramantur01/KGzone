@@ -65,6 +65,14 @@ function initStore(seed: Record<Collection, any[]>): Promise<void> {
   return readyPromise;
 }
 
+// The public catalog is built once and remembered for a short while, so many visitors do not read the
+// whole database each time. A change to the goods themselves drops it at once.
+const CATALOG_CACHE_MS = Number(process.env.CATALOG_CACHE_MS ?? 30_000);
+const CATALOG_PAGE = Math.max(1, Number(process.env.CATALOG_PAGE_SIZE ?? 300));
+let catalogCache: { at: number; list: Promise<any[]> } | null = null;
+/** Fields that change all the time (counters) and need not appear in the catalog at once */
+const SLOW_PART_FIELDS = new Set(['views', 'viewsByDay', 'contactsCount', 'contactsByDay', 'favBy', 'soldAsk', 'noStockReports', 'tr']);
+
 async function listRecords<T = any>(c: Collection): Promise<T[]> {
   if (!redis) return memory[c];
   const ids = await redis.zrange<string[]>(orderKey(c), 0, -1, { rev: true });
@@ -74,6 +82,7 @@ async function listRecords<T = any>(c: Collection): Promise<T[]> {
 }
 
 async function insertRecord<T extends { id: string }>(c: Collection, item: T): Promise<T> {
+  if (c === 'parts') catalogCache = null;
   if (!redis) {
     memory[c].unshift(item);
     return item;
@@ -88,6 +97,7 @@ async function insertRecord<T extends { id: string }>(c: Collection, item: T): P
 
 async function updateRecord<T = any>(c: Collection, id: string, patch: Partial<T>): Promise<T | null> {
   if (c === 'parts' && 'stockCount' in (patch as any) && !('stockCheckedAt' in (patch as any))) patch = { ...patch, stockCheckedAt: new Date().toISOString() } as Partial<T>;
+  if (c === 'parts' && Object.keys(patch as any).some((k) => !SLOW_PART_FIELDS.has(k))) catalogCache = null;
   if (!redis) {
     const item = memory[c].find((r) => r.id === id);
     if (!item) return null;
@@ -107,6 +117,7 @@ async function getRecord<T = any>(c: Collection, id: string): Promise<T | null> 
 }
 
 async function deleteRecord(c: Collection, id: string): Promise<boolean> {
+  if (c === 'parts') catalogCache = null;
   if (!redis) {
     const i = memory[c].findIndex((r) => r.id === id);
     if (i < 0) return false;
@@ -1876,13 +1887,27 @@ const trustedOwners = async () =>
 const verifiedOwners = async () =>
   new Set((await listRecords<UserRecord>('users')).filter((u) => !u.blocked && u.accountType !== 'legal' && u.verifiedSeller).map((u) => u.id));
 
-app.get('/api/parts', asyncRoute(async (_req: Request, res: Response) => {
+async function buildCatalog(): Promise<any[]> {
   const [parts, verified, ratings, seen, companies] = await Promise.all([listRecords('parts'), verifiedOwners(), sellerRatings(), lastSeenMap(), officialCompanies()]);
   await endExpiredSales(parts);
   try { await sweepSales(parts); } catch (err) { console.warn('[Sales] sweep failed:', err); }
   try { await sweepCrowns(); } catch (err) { console.warn('[Crown] sweep failed:', err); }
   try { if (Date.now() - lastCatalogSweep >= Number(process.env.CATALOG_SWEEP_MS ?? 10 * 60_000)) { lastCatalogSweep = Date.now(); await sweepCatalog(parts); } } catch (err) { console.warn('[Catalog] sweep failed:', err); }
-  res.json({ success: true, parts: parts.filter(isPublicPart).map((p: any) => publicPart(p, verified, ratings, seen, companies)) });
+  return parts.filter(isPublicPart).map((p: any) => publicPart(p, verified, ratings, seen, companies));
+}
+
+// ?page=N gives the catalog in portions: one answer of the whole list would be too big with thousands of goods
+app.get('/api/parts', asyncRoute(async (req: Request, res: Response) => {
+  if (!catalogCache || Date.now() - catalogCache.at >= CATALOG_CACHE_MS) {
+    const entry = { at: Date.now(), list: buildCatalog() };
+    catalogCache = entry;
+    entry.list.catch(() => { if (catalogCache === entry) catalogCache = null; });
+  }
+  const all = await catalogCache.list;
+  res.setHeader('Cache-Control', CATALOG_CACHE_MS ? 'public, max-age=0, s-maxage=30, stale-while-revalidate=30' : 'no-store');
+  if (req.query.page === undefined) return res.json({ success: true, parts: all });
+  const page = Math.max(0, parseInt(String(req.query.page), 10) || 0);
+  res.json({ success: true, parts: all.slice(page * CATALOG_PAGE, (page + 1) * CATALOG_PAGE), total: all.length, pages: Math.max(1, Math.ceil(all.length / CATALOG_PAGE)) });
 }));
 
 // Seller submission -> moderation queue

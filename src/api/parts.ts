@@ -26,10 +26,22 @@ const emit = () => {
   listeners.forEach((l) => l());
 };
 
+type Portion = { parts: AutoPartItem[]; pages?: number };
+const portion = (page: number) => call<Portion>(`/api/parts?page=${page}`);
+
 export async function refreshParts() {
   try {
-    const data = await call<{ parts: AutoPartItem[] }>('/api/parts');
-    approved = data.parts;
+    const first = await portion(0);
+    const pages = first.pages || 1;
+    // First visit: show the first portion at once, the rest arrives behind it
+    if (!approved.length && pages > 1) { approved = first.parts; emit(); }
+    const all = [...first.parts];
+    for (let from = 1; from < pages; from += 4) {
+      const group = await Promise.all(Array.from({ length: Math.min(4, pages - from) }, (_, i) => portion(from + i)));
+      group.forEach((g) => all.push(...g.parts));
+    }
+    // a good added between two portions can come twice
+    approved = [...new Map(all.map((p) => [p.id, p])).values()];
     emit();
   } catch {
     // Offline or API down: keep showing what we have
