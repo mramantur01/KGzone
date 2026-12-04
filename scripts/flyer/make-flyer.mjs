@@ -3,7 +3,7 @@
 import fs from 'fs';
 import QRCode from 'qrcode';
 
-const site = (process.argv[2] || 'https://k-gzone.vercel.app').replace(/\/$/, '');
+const site = (process.argv[2] || 'https://kgzone.kg').replace(/\/$/, '');
 const target = `${site}/kabinet?register`;
 const qr = await QRCode.toString(target, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } });
 const host = site.replace(/^https?:\/\//, '');

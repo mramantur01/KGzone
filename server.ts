@@ -346,7 +346,7 @@ async function notifyUser(userId: string | undefined, text: string) {
     console.warn('[Telegram] user notify failed:', err);
   }
 }
-const SITE_URL = process.env.SITE_URL || 'https://k-gzone.vercel.app';
+const SITE_URL = process.env.SITE_URL || 'https://kgzone.kg';
 
 // In-memory data store with initial seed
 interface OrderRecord {

@@ -14,7 +14,7 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 };
 
-// Links inside a notice ("https://k-gzone.vercel.app/zapchast/...") become clickable
+// Links inside a notice ("https://kgzone.kg/zapchast/...") become clickable
 const withLinks = (text: string) =>
   text.split(/(https?:\/\/\S+)/g).map((piece, i) =>
     /^https?:\/\//.test(piece)

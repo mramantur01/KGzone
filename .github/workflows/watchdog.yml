@@ -18,12 +18,12 @@ jobs:
     steps:
       - name: Main page opens
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://k-gzone.vercel.app/)
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://kgzone.kg/)
           echo "Main page: $code"
           [ "$code" = "200" ] || [ "$code" = "429" ] || { echo "::error::Сайт не открывается (код $code)"; exit 1; }
       - name: Database answers
         run: |
-          body=$(curl -s --max-time 30 -w '\n%{http_code}' https://k-gzone.vercel.app/api/health/deep)
+          body=$(curl -s --max-time 30 -w '\n%{http_code}' https://kgzone.kg/api/health/deep)
           code=$(echo "$body" | tail -n1)
           echo "Deep check: $body"
           # 429/403 = Vercel's bot protection, not a broken site
