@@ -45,6 +45,7 @@ import { PartSellerPortalModal } from '../modals/PartSellerPortalModal';
 import { AllBrandsModal } from '../common/AllBrandsModal';
 import { PartsSliderBanner } from './PartsSliderBanner';
 import { ContactModal } from '../modals/ContactModal';
+import { money, moneyOther } from '../../utils/money';
 import { AdBannerSlot } from '../common/AdBannerSlot';
 import type { AdBanner } from '../../data/adBanners';
 import { useBanner } from '../../api/banner';
@@ -1513,7 +1514,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                 {withFeedAds(shownParts, 9).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} />;
-                  const priceUsd = Math.round(part.priceKgs / USD_TO_KGS_RATE);
                   const isCopied = copiedPartNumber === part.partNumber;
 
                   return (
@@ -1642,16 +1642,16 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         <div className="flex flex-wrap items-baseline justify-between gap-x-1 gap-y-1 mb-2">
                           <div>
                             <div className="text-base font-black text-emerald-400 leading-none">
-                              {part.priceKgs.toLocaleString()} сом
+                              {money(part.priceKgs, currency)}
                             </div>
                             {part.oldPriceKgs ? (
-                              <div className="text-[11px] text-neutral-500 line-through mt-0.5">{part.oldPriceKgs.toLocaleString()} сом</div>
+                              <div className="text-[11px] text-neutral-500 line-through mt-0.5">{money(part.oldPriceKgs, currency)}</div>
                             ) : null}
                             {part.wholesalePriceKgs ? (
-                              <div className="text-[11px] text-sky-300 font-bold mt-0.5">Опт от {part.wholesaleMinQty || 2} шт: {part.wholesalePriceKgs.toLocaleString()} сом</div>
+                              <div className="text-[11px] text-sky-300 font-bold mt-0.5">Опт от {part.wholesaleMinQty || 2} шт: {money(part.wholesalePriceKgs, currency)}</div>
                             ) : null}
                             <div className="text-[10px] text-neutral-400 mt-1">
-                              ~ ${priceUsd.toLocaleString()} USD
+                              {moneyOther(part.priceKgs, currency)}
                             </div>
                             {(() => {
                               const others = (offersByOem.get(oemKey(part.partNumber)) || []).filter((p) => p.id !== part.id);
@@ -1745,7 +1745,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               <div className="space-y-3">
                 {withFeedAds(shownParts, 8).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} rows />;
-                  const priceUsd = Math.round(part.priceKgs / USD_TO_KGS_RATE);
 
                   return (
                     <div
@@ -1808,10 +1807,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                       <div className="flex items-center justify-between md:flex-col md:items-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800">
                         <div className="text-left md:text-right">
                           <div className="text-lg font-black text-emerald-400">
-                            {part.priceKgs.toLocaleString()} сом
+                            {money(part.priceKgs, currency)}
                           </div>
                           <div className="text-[10px] text-neutral-400">
-                            ~ ${priceUsd} USD
+                            {moneyOther(part.priceKgs, currency)}
                           </div>
                         </div>
 

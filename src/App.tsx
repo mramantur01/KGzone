@@ -155,7 +155,14 @@ export default function App() {
     });
   const [registeredUsers, setRegisteredUsers] = useState<RegisteredUser[]>(INITIAL_REGISTERED_USERS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(INITIAL_SITE_SETTINGS);
-  const [currency, setCurrency] = useState<Currency>('USD');
+  // Som by default; the visitor's pick of currency is remembered
+  const [currency, setCurrencyState] = useState<Currency>(() => {
+    try { return localStorage.getItem('kgz-currency') === 'USD' ? 'USD' : 'KGS'; } catch { return 'KGS'; }
+  });
+  const setCurrency = (next: Currency) => {
+    try { localStorage.setItem('kgz-currency', next); } catch { /* storage unavailable */ }
+    setCurrencyState(next);
+  };
   // The language the visitor picked is remembered; ?lang=kg (Kyrgyz pages for Google) opens the site in Kyrgyz
   const [language, setLanguageState] = useState<Language>(() => {
     if (typeof window === 'undefined') return 'ru';

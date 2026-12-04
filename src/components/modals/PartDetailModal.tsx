@@ -1,6 +1,7 @@
 import { backdropClose } from '../../utils/backdrop';
 import { DetailAdStrip } from '../ads/AdSpots';
 import { ContactModal } from './ContactModal';
+import { money, moneyOther } from '../../utils/money';
 import { partTitle, partDescription } from '../../utils/partText';
 
 /** 1 просмотр, 2 просмотра, 5 просмотров */
@@ -494,14 +495,14 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                   <div>
                     <span className="text-xs text-neutral-400 block">{isKg ? 'Баасы' : 'Стоимость'}</span>
                     <div className="text-2xl sm:text-3xl font-black text-emerald-400">
-                      {priceSom.toLocaleString()} сом
+                      {money(priceSom, currency)}
                     </div>
                     {part.wholesalePriceKgs ? (
-                      <div className="text-xs font-bold text-sky-300 mt-0.5">Оптом от {part.wholesaleMinQty || 2} шт: {part.wholesalePriceKgs.toLocaleString('ru-RU')} сом/шт</div>
+                      <div className="text-xs font-bold text-sky-300 mt-0.5">Оптом от {part.wholesaleMinQty || 2} шт: {money(part.wholesalePriceKgs, currency)}</div>
                     ) : null}
                   </div>
                   <div className="text-right">
-                    <span className="text-xs font-bold text-neutral-400">~ ${priceUsd.toLocaleString()} USD</span>
+                    <span className="text-xs font-bold text-neutral-400">{moneyOther(priceSom, currency)}</span>
                     <span className="text-[10px] text-neutral-500 block">курс 1$ = {USD_TO_KGS_RATE} KGS</span>
                   </div>
                 </div>
