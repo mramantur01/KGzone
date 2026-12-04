@@ -5405,6 +5405,7 @@ app.post('/api/telegram/webhook', asyncRoute(async (req: Request, res: Response)
 }));
 
 async function handleTelegramUpdate(update: any) {
+  if (update?.callback_query) return void await supportButton(update.callback_query);
   const msg = update?.message;
   const chatId = msg?.chat?.id ? String(msg.chat.id) : '';
   const text = String(msg?.text || '').trim();
@@ -5462,7 +5463,7 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
   const ownerChat = users.find((u) => u.isOwner && !u.blocked && u.telegramChatId)?.telegramChatId;
   if (ownerChat && chatId === String(ownerChat)) {
     const to = msg.reply_to_message ? await kvGet<string>(supportKey(msg.reply_to_message.message_id)) : null;
-    if (!to) return void await tgSend(chatId, 'Чтобы ответить человеку, нажмите «Ответить» на его сообщении и напишите текст.');
+    if (!to) return void await tgSend(chatId, 'Чтобы ответить человеку, нажмите кнопку «✍️ Ответить» под его вопросом.');
     const sent = await tgCall('copyMessage', { chat_id: String(to), from_chat_id: chatId, message_id: msg.message_id });
     return void await tgSend(chatId, sent?.ok ? '✅ Ответ отправлен.' : 'Не получилось отправить: человек мог остановить бота.');
   }
@@ -5474,11 +5475,31 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
   const from = msg.from || {};
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'без имени';
   const known = users.find((u) => u.telegramChatId === chatId);
-  const head = await tgSend(ownerChat, `💬 Вопрос в поддержку\nОт: ${name}${from.username ? ` (@${from.username})` : ''}${known ? `\nНа сайте: ${known.name}, ${known.phone}` : ''}\n\nЧтобы ответить, нажмите «Ответить» на этом или следующем сообщении.`);
-  // copied as it is, so photos and voice messages arrive too
+  // copied as it is, so photos and voice messages arrive too; the card with the button goes under it
   const copy = await tgCall('copyMessage', { chat_id: String(ownerChat), from_chat_id: chatId, message_id: msg.message_id });
+  const head = await tgCall('sendMessage', {
+    chat_id: String(ownerChat),
+    text: `💬 Вопрос в поддержку\nОт: ${name}${from.username ? ` (@${from.username})` : ''}${known ? `\nНа сайте: ${known.name}, ${known.phone}` : ''}`,
+    reply_markup: { inline_keyboard: [[{ text: '✍️ Ответить', callback_data: `reply:${chatId}` }]] },
+  });
   for (const id of [head?.result?.message_id, copy?.result?.message_id]) if (id) await kvSet(supportKey(id), chatId);
   await tgSend(chatId, copy?.ok ? 'Спасибо! Сообщение получено, мы ответим здесь.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
+}
+
+/** The owner pressed «✍️ Ответить»: Telegram opens the input field already set to answer that person */
+async function supportButton(q: any) {
+  const chatId = q?.message?.chat?.id ? String(q.message.chat.id) : '';
+  const to = String(q?.data || '').match(/^reply:(-?\d{1,20})$/)?.[1];
+  await tgCall('answerCallbackQuery', { callback_query_id: q?.id });
+  const owner = (await listRecords<UserRecord>('users')).find((u) => u.isOwner && !u.blocked && u.telegramChatId);
+  if (!to || !owner || chatId !== String(owner.telegramChatId)) return;
+  const name = String(q.message?.text || '').match(/От: (.+)/)?.[1] || '';
+  const ask = await tgCall('sendMessage', {
+    chat_id: chatId,
+    text: `Напишите ответ${name ? ` для ${name}` : ''} и отправьте:`,
+    reply_markup: { force_reply: true, input_field_placeholder: 'Ваш ответ…' },
+  });
+  if (ask?.result?.message_id) await kvSet(supportKey(ask.result.message_id), to);
 }
 
 app.get('/api/admin/telegram-channel', requirePerm('settings'), (_req: Request, res: Response) => {
@@ -5493,7 +5514,7 @@ app.get('/api/admin/telegram', requirePerm('settings'), asyncRoute(async (_req: 
 
 app.post('/api/admin/telegram/setup', requirePerm('settings'), asyncRoute(async (req: Request, res: Response) => {
   if (!process.env.TELEGRAM_BOT_TOKEN) return res.status(400).json({ success: false, error: 'Сначала добавьте TELEGRAM_BOT_TOKEN в настройки Vercel' });
-  const r = await tgCall('setWebhook', { url: `${SITE_URL}/api/telegram/webhook`, secret_token: tgWebhookSecret(), allowed_updates: ['message'], drop_pending_updates: true });
+  const r = await tgCall('setWebhook', { url: `${SITE_URL}/api/telegram/webhook`, secret_token: tgWebhookSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
   if (!r?.ok) return res.status(502).json({ success: false, error: r?.description || 'Telegram не ответил' });
   await audit((req as any).actor, 'telegram.setup', 'bot');
   res.json({ success: true, username: await getBotUsername() });
