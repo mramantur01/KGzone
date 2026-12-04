@@ -5465,7 +5465,8 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
     const to = msg.reply_to_message ? await kvGet<string>(supportKey(msg.reply_to_message.message_id)) : null;
     if (!to) return void await tgSend(chatId, 'Чтобы ответить человеку, нажмите кнопку «✍️ Ответить» под его вопросом.');
     const sent = await tgCall('copyMessage', { chat_id: String(to), from_chat_id: chatId, message_id: msg.message_id });
-    return void await tgSend(chatId, sent?.ok ? '✅ Ответ отправлен.' : 'Не получилось отправить: человек мог остановить бота.');
+    const toName = await kvGet<string>(`kgzone:support-name:${to}`);
+    return void await tgSend(chatId, sent?.ok ? `✅ Ответ отправлен${toName ? `: ${toName}` : ''}` : 'Не получилось отправить: человек мог остановить бота.');
   }
   if (/^\/start(\s+help)?$/.test(text)) {
     return void await tgSend(chatId, `Здравствуйте! Это команда KGzone 👋
@@ -5476,15 +5477,22 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
   const from = msg.from || {};
   const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'без имени';
   const known = users.find((u) => u.telegramChatId === chatId);
-  // copied as it is, so photos and voice messages arrive too; the card with the button goes under it
-  const copy = await tgCall('copyMessage', { chat_id: String(ownerChat), from_chat_id: chatId, message_id: msg.message_id });
+  // One card says who writes and what; photos and voice messages are copied under it
+  const who = `${name}${from.username ? ` (@${from.username})` : ''}`;
+  const site = known ? `На сайте: ${known.company?.name || known.name}, +${String(known.phone).replace(/\D/g, '')}` : 'На сайте: не зарегистрирован';
+  const buttons = [{ text: '✍️ Ответить', callback_data: `reply:${chatId}` } as Record<string, string>];
+  if (from.username) buttons.push({ text: '👤 Профиль', url: `https://t.me/${from.username}` });
   const head = await tgCall('sendMessage', {
     chat_id: String(ownerChat),
-    text: `💬 Вопрос в поддержку\nОт: ${name}${from.username ? ` (@${from.username})` : ''}${known ? `\nНа сайте: ${known.name}, ${known.phone}` : ''}`,
-    reply_markup: { inline_keyboard: [[{ text: '✍️ Ответить', callback_data: `reply:${chatId}` }]] },
+    text: `💬 Вопрос в поддержку\nОт: ${who}\n${site}\n\n${text ? `✉️ ${text.slice(0, 3500)}` : '📎 Фото, голосовое или файл — ниже'}`,
+    disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: [buttons] },
   });
+  const copy = text ? null : await tgCall('copyMessage', { chat_id: String(ownerChat), from_chat_id: chatId, message_id: msg.message_id, caption: undefined });
   for (const id of [head?.result?.message_id, copy?.result?.message_id]) if (id) await kvSet(supportKey(id), chatId);
-  await tgSend(chatId, copy?.ok ? 'Спасибо за обращение! Ваше сообщение получено. Мы ответим вам здесь в ближайшее время.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
+  await kvSet(`kgzone:support-name:${chatId}`, who);
+  const arrived = Boolean(head?.ok) && (text ? true : Boolean(copy?.ok));
+  await tgSend(chatId, arrived ? 'Спасибо за обращение! Ваше сообщение получено. Мы ответим вам здесь в ближайшее время.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
 }
 
 /** The owner pressed «✍️ Ответить»: Telegram opens the input field already set to answer that person */

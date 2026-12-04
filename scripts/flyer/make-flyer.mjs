@@ -4,7 +4,7 @@ import fs from 'fs';
 import QRCode from 'qrcode';
 
 const site = (process.argv[2] || 'https://kgzone.kg').replace(/\/$/, '');
-const target = `${site}/kabinet?register`;
+const target = `${site}/`;
 const qr = await QRCode.toString(target, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } });
 const host = site.replace(/^https?:\/\//, '');
 
@@ -83,7 +83,7 @@ const html = `<!doctype html>
 <body>
 <div class="bar">
   <button onclick="window.print()">🖨 Распечатать</button>
-  <span>На одном листе A4 — две листовки. Разрежьте по пунктиру. QR-код ведёт на регистрацию: ${target}</span>
+  <span>На одном листе A4 — две листовки. Разрежьте по пунктиру. QR-код ведёт на сайт: ${target}</span>
 </div>
 <div class="sheet">${flyer}${flyer}</div>
 </body>
