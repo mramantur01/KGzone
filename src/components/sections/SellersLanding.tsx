@@ -65,6 +65,7 @@ export const SellersLanding: React.FC<{ onRegister: () => void; onOpenParts: () 
           </li>
         ))}
       </ol>
+      <a href="/kak-razmestit.html" className="mt-4 inline-block text-sm font-bold text-[#C8102E] underline">Как разместить деталь — по шагам с картинками</a>
       <div className="mt-5 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
         <b>Много товаров и нет времени?</b> Администратор KGzone может сам загрузить ваш Excel-прайс в ваш кабинет — бесплатно. Фото добавите сами, это быстро.
       </div>

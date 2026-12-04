@@ -1,5 +1,6 @@
+import { ShopStickerModal } from './ShopStickerModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
+import { QrCode, Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
 import {
   deleteMyListing, editMyListing, listMyListings, raiseMyListing, setMyListingStatus, answerSoldAsk, setMySale, cancelMySale, releaseMyReservation,
   type ListingKind, type MyCar, type MyPart,
@@ -71,6 +72,7 @@ interface Props {
 }
 
 export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, requestsCount = 0, onOpenRequests, onOpenImport }) => {
+  const [sticker, setSticker] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -320,6 +322,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
     <div className="bg-white rounded-2xl border border-slate-200">
       <input ref={photoInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => onPhotoFiles(e.target.files)} />
 
+      {sticker && user && <ShopStickerModal sellerId={user.id} name={user.company?.name || user.name} place={user.company?.actualAddress || user.city || ''} onClose={() => setSticker(false)} />}
+
       {/* Heading */}
       <div className="flex items-center justify-between gap-3 px-3 sm:px-5 pt-3 sm:pt-4">
         <div className="min-w-0">
@@ -424,10 +428,20 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
         </label>
         <span className="sm:ml-auto flex flex-wrap gap-x-4 gap-y-1">
           {user && <button type="button" onClick={() => openShop(user.id)} className={`${linkCls} inline-flex items-center gap-1`}><Store size={13} />Моя страница магазина</button>}
+          {user && <button type="button" onClick={() => setSticker(true)} className={`${linkCls} inline-flex items-center gap-1`}><QrCode size={13} />QR-наклейка на контейнер</button>}
+          <a href="/kak-razmestit.html" target="_blank" rel="noopener" className={linkCls}>Как разместить деталь</a>
           {onOpenImport && <button type="button" onClick={onOpenImport} className={linkCls}>Загрузить прайс</button>}
           <button type="button" onClick={exportCsv} className={`${linkCls} inline-flex items-center gap-1`}><Download size={13} />Скачать в Excel</button>
         </span>
       </div>
+
+      {/* on phones the links above are inside the filters: these two stay in sight */}
+      {user && (
+        <div className="sm:hidden px-3 mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setSticker(true)} className="py-2.5 rounded-lg border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"><QrCode size={15} /><span>QR-наклейка</span></button>
+          <a href="/kak-razmestit.html" target="_blank" rel="noopener" className="py-2.5 rounded-lg border border-slate-300 text-slate-800 text-xs font-bold flex items-center justify-center"><span>Как разместить</span></a>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="mt-3 px-3 sm:px-5 flex gap-5 overflow-x-auto border-b border-slate-200 text-sm whitespace-nowrap">

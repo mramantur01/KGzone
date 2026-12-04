@@ -192,6 +192,8 @@ export const Footer: React.FC<FooterProps> = ({
               Проверка авто
             </button>
             <span>·</span>
+            <a href="/kak-razmestit.html" className="hover:text-slate-300 transition-colors">Как разместить деталь</a>
+            <span className="text-slate-700">·</span>
             <a href="/rynki" className="hover:text-slate-300 transition-colors">Рынки и продавцы</a>
             <span>·</span>
             <a href="/reklama" className="hover:text-slate-300 transition-colors">Реклама на сайте</a>

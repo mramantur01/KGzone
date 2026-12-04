@@ -2,6 +2,8 @@ import { backdropClose } from '../../utils/backdrop';
 import { DetailAdStrip } from '../ads/AdSpots';
 import { ContactModal } from './ContactModal';
 import { money, moneyOther } from '../../utils/money';
+import { partPath } from '../../seo/routes';
+import { Share2 } from 'lucide-react';
 import { partTitle, partDescription } from '../../utils/partText';
 
 /** 1 просмотр, 2 просмотра, 5 просмотров */
@@ -89,11 +91,9 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
 
   // Gallery state
   const galleryImages = part.images && part.images.length > 0 ? part.images : [part.image];
-  const [activeMediaTab, setActiveMediaTab] = useState<'photos' | 'video'>('photos');
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
   const [copiedOEM, setCopiedOEM] = useState<boolean>(false);
-  const [isVideoPlaying, setIsVideoPlaying] = useState<boolean>(false);
   const [isPhoneRevealed, setIsPhoneRevealed] = useState<boolean>(false);
   const viewsCount = part.views || 0;
 
@@ -110,6 +110,21 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
 
   const isDemo = isDemoListing(part.id);
   const [showContacts, setShowContacts] = useState(false);
+  const [shared, setShared] = useState(false);
+  // «Поделиться»: the phone's own list (WhatsApp, Telegram…) with a link to this very part
+  const sharePart = async () => {
+    const url = location.origin + partPath(part);
+    const place = [part.market, part.containerInfo || part.storeLocation].filter(Boolean).join(', ');
+    const text = `${partTitle(part, language)}\n${money(part.priceKgs, currency)}${place ? `\n${place}` : ''}`;
+    try {
+      if (navigator.share) return await navigator.share({ title: part.title, text, url });
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return; // the visitor closed the list
+    }
+    await copyText(`${text}\n${url}`);
+    setShared(true);
+    window.setTimeout(() => setShared(false), 2500);
+  };
   const handleRevealPhone = () => {
     if (isDemo) return;
     setIsPhoneRevealed(true);
@@ -232,46 +247,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
             {/* LEFT: MEDIA SECTION (PHOTOS & VIDEO) - 7 cols */}
             <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 space-y-3">
               
-              {/* Media Switcher Tabs (Фотографии / Видео-осмотр) */}
-              <div className="flex items-center justify-between bg-neutral-900 p-1 rounded-xl border border-neutral-800 text-xs font-bold">
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setActiveMediaTab('photos')}
-                    className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                      activeMediaTab === 'photos'
-                        ? 'bg-red-600 text-white shadow-md'
-                        : 'text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    <ImageIcon size={14} />
-                    <span>{isKg ? 'Сүрөттөр' : 'Фотографии'} ({galleryImages.length})</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveMediaTab('video')}
-                    className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
-                      activeMediaTab === 'video'
-                        ? 'bg-amber-500 text-neutral-950 font-black shadow-md'
-                        : 'text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    <Video size={14} />
-                    <span>{isKg ? 'Видео-көрүү' : 'Видео-осмотр'}</span>
-                    {part.hasCompressionVideo && (
-                      <span className="px-1.5 py-0.2 rounded bg-red-950 text-red-300 text-[10px] border border-red-700">
-                        Компрессия
-                      </span>
-                    )}
-                  </button>
-                </div>
-
-                <div className="text-[11px] text-neutral-400 pr-2 hidden sm:block">
-                  {part.condition}
-                </div>
-              </div>
-
               {/* MEDIA DISPLAY CONTAINER */}
-              {activeMediaTab === 'photos' ? (
                 <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 aspect-4/3 group">
                   <img
                     src={galleryImages[selectedImageIdx] || part.image}
@@ -295,67 +271,8 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                     <span>{isKg ? 'Чоңойтуу' : 'Увеличить'}</span>
                   </button>
                 </div>
-              ) : (
-                /* VIDEO PLAYER TAB */
-                <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-amber-500/30 aspect-4/3 flex flex-col items-center justify-center p-6 text-center">
-                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/60 to-transparent z-10" />
-                  
-                  <img
-                    src={part.image}
-                    alt="video thumbnail"
-                    className="absolute inset-0 w-full h-full object-cover opacity-30 filter blur-xs"
-                  />
 
-                  <div className="relative z-20 max-w-md space-y-3">
-                    <div className="w-16 h-16 rounded-2xl bg-amber-500 hover:bg-amber-400 text-neutral-950 flex items-center justify-center mx-auto shadow-xl shadow-amber-500/30 transition-transform hover:scale-110 cursor-pointer"
-                      onClick={() => setIsVideoPlaying(!isVideoPlaying)}
-                    >
-                      <Play size={28} className="translate-x-0.5 fill-current" />
-                    </div>
-
-                    <div>
-                      <h4 className="text-base font-bold text-white">
-                        {part.videoTitle || (isKg ? 'Тетикти стендде текшерүү жана компрессия өлчөө' : 'Видео замера компрессии цилиндров и тест на стенде')}
-                      </h4>
-                      <p className="text-xs text-neutral-300 mt-1">
-                        {isKg 
-                          ? 'Япониядан келген контракттык моторду/тетикти текшерүү видеосу. Бардык цилиндрлерде компрессия 12.8 - 13.0 бар.' 
-                          : 'Оригинальный замер компрессии цилиндров на стенде Кудайбергена: 12.8 - 13.0 bar во всех цилиндрах. Без задиров и нагара.'}
-                      </p>
-                    </div>
-
-                    {/* Compression Gauge Indicators */}
-                    <div className="grid grid-cols-4 gap-2 pt-2 text-[11px] font-mono">
-                      <div className="p-2 rounded-xl bg-neutral-950/80 border border-emerald-500/40 text-emerald-300">
-                        <div className="text-[9px] text-neutral-400">Цил. 1</div>
-                        <div className="font-bold text-sm">12.9 bar</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-neutral-950/80 border border-emerald-500/40 text-emerald-300">
-                        <div className="text-[9px] text-neutral-400">Цил. 2</div>
-                        <div className="font-bold text-sm">13.0 bar</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-neutral-950/80 border border-emerald-500/40 text-emerald-300">
-                        <div className="text-[9px] text-neutral-400">Цил. 3</div>
-                        <div className="font-bold text-sm">12.8 bar</div>
-                      </div>
-                      <div className="p-2 rounded-xl bg-neutral-950/80 border border-emerald-500/40 text-emerald-300">
-                        <div className="text-[9px] text-neutral-400">Цил. 4</div>
-                        <div className="font-bold text-sm">12.9 bar</div>
-                      </div>
-                    </div>
-
-                    {isVideoPlaying && (
-                      <div className="p-2.5 rounded-xl bg-emerald-950/70 border border-emerald-600 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-2">
-                        <CheckCircle2 size={16} />
-                        <span>{isKg ? 'Видео тастыкталган: Мотор идеалдуу абалда' : 'Видео подтверждено: Двигатель проверен механиками авторынка'}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Attribution for CC BY / CC BY-SA photos (credit applies to the main photo) */}
-              {activeMediaTab === 'photos' && part.photoCredit && selectedImageIdx === 0 && (
+              {part.photoCredit && selectedImageIdx === 0 && (
                 <p className="text-[10px] text-neutral-500">
                   Фото:{' '}
                   <a
@@ -372,7 +289,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
               )}
 
               {/* THUMBNAIL STRIP */}
-              {activeMediaTab === 'photos' && galleryImages.length > 1 && (
+              {galleryImages.length > 1 && (
                 <div className="flex items-center gap-2 flex-wrap pb-1">
                   {galleryImages.map((img, idx) => (
                     <button
@@ -533,6 +450,14 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                     <span>WhatsApp</span>
                   </a>
                 </div>
+                <button
+                  type="button"
+                  onClick={sharePart}
+                  className="w-full py-2.5 rounded-xl border border-neutral-700 hover:border-amber-400 bg-neutral-800 text-neutral-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Share2 size={15} />
+                  <span>{shared ? 'Ссылка скопирована' : 'Поделиться'}</span>
+                </button>
                 <WhereToGet part={part} isKg={isKg} isDemo={isDemo} phoneRevealed={isPhoneRevealed} onRevealPhone={handleRevealPhone} whatsappUrl={whatsappUrl} onWhatsApp={() => recordContact('part', part.id, 'whatsapp')} onDemo={() => undefined} />
                 {part.sellerId && !isDemo && <ReservePart part={part} isKg={isKg} />}
                 <DetailAdStrip seed={part.id} />

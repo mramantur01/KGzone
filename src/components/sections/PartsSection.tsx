@@ -961,8 +961,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           language={language}
           onFilterEngines={() => {
             setSelectedCategory('Двигатель');
-            setOnlyWithVideo(true);
-            showToast('Фильтр: контрактные двигатели из Японии с видео замера компрессии');
+            showToast('Фильтр: контрактные двигатели из Японии');
           }}
           onFilterOptics={() => {
             setSelectedCategory('Оптика');
@@ -1302,7 +1301,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           <div className="flex flex-wrap gap-x-5 gap-y-2 pt-3 text-xs text-neutral-300">
             {[
               { checked: onlyWithPhoto, set: setOnlyWithPhoto, label: isKg ? 'Сүрөтү барлар гана' : 'Только с фото' },
-              { checked: onlyWithVideo, set: setOnlyWithVideo, label: isKg ? 'Видеосу бар' : 'С видео' },
               { checked: onlyVerified, set: setOnlyVerified, label: isKg ? '👑 Текшерилген сатуучулар' : '👑 Только проверенные продавцы' },
               { checked: onlyFavorites, set: setOnlyFavorites, label: (isKg ? 'Тандалгандар' : 'Избранное') + ' (' + favoriteIds.length + ')' },
             ].map((t, i) => (
@@ -1561,14 +1559,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                             ? <OfficialCompanyBadge className="absolute top-9 left-2.5 z-10" />
                             : part.sellerVerified && <VerifiedSellerBadge withLabel size={11} className="absolute top-9 left-2.5 z-10" />}
 
-                          {/* Compression video badge */}
-                          {part.hasCompressionVideo && (
-                            <span className="absolute top-[60px] right-2 px-2 py-0.5 rounded-lg bg-red-950/90 backdrop-blur-md text-red-300 text-[10px] font-bold border border-red-700 flex items-center gap-1 shadow-sm">
-                              <Video size={11} className="text-red-400" />
-                              <span>{part.compressionBar ? `${part.compressionBar} bar ` : ''}видео</span>
-                            </span>
-                          )}
-
                           {/* Location badge */}
                           <span className="absolute bottom-2.5 left-2 right-12 bg-neutral-950/90 backdrop-blur-md text-neutral-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-neutral-800 flex items-center gap-1">
                             <MapPin size={11} className="text-red-400 shrink-0" />
@@ -1579,7 +1569,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           <div className="absolute inset-0 bg-neutral-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                             <div className="px-3 py-1.5 rounded-xl bg-neutral-900/90 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg">
                               <Eye size={14} />
-                              <span>{isKg ? 'Кененирээк жана видео' : 'Подробнее и видео'}</span>
+                              <span>{isKg ? 'Кененирээк' : 'Подробнее'}</span>
                             </div>
                           </div>
                         </div>
@@ -1759,11 +1749,6 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-neutral-950 shrink-0 cursor-pointer relative"
                         >
                           <img src={part.image} alt={part.title} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                          {part.hasCompressionVideo && (
-                            <span className="absolute bottom-1 right-1 bg-red-600 text-white p-0.5 rounded text-[9px]">
-                              <Video size={10} />
-                            </span>
-                          )}
                         </div>
 
                         {/* Text Information */}

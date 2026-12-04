@@ -5468,7 +5468,8 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
     return void await tgSend(chatId, sent?.ok ? '✅ Ответ отправлен.' : 'Не получилось отправить: человек мог остановить бота.');
   }
   if (/^\/start(\s+help)?$/.test(text)) {
-    return void await tgSend(chatId, `Здравствуйте! Это KGzone. Напишите ваш вопрос одним сообщением — мы ответим здесь же.\n\nУведомления об объявлениях подключаются в кабинете: ${SITE_URL}/kabinet`);
+    return void await tgSend(chatId, `Здравствуйте! Это команда KGzone 👋
+Если у вас есть вопросы или предложения по сайту, напишите нам — мы с радостью поможем и ответим вам здесь в ближайшее время.\n\nУведомления об объявлениях подключаются в кабинете: ${SITE_URL}/kabinet`);
   }
   if (!ownerChat) return void await tgSend(chatId, `Сейчас не получается принять сообщение. Напишите позже или откройте ${SITE_URL}`);
   if (tooMany(`support:${chatId}`, 20, 60 * 60_000)) return void await tgSend(chatId, 'Слишком много сообщений. Напишите позже.');
@@ -5483,7 +5484,7 @@ async function supportMessage(msg: any, chatId: string, text: string, users: Use
     reply_markup: { inline_keyboard: [[{ text: '✍️ Ответить', callback_data: `reply:${chatId}` }]] },
   });
   for (const id of [head?.result?.message_id, copy?.result?.message_id]) if (id) await kvSet(supportKey(id), chatId);
-  await tgSend(chatId, copy?.ok ? 'Спасибо! Сообщение получено, мы ответим здесь.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
+  await tgSend(chatId, copy?.ok ? 'Спасибо за обращение! Ваше сообщение получено. Мы ответим вам здесь в ближайшее время.' : 'Не получилось передать сообщение. Попробуйте ещё раз.');
 }
 
 /** The owner pressed «✍️ Ответить»: Telegram opens the input field already set to answer that person */

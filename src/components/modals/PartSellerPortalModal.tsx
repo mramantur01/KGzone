@@ -251,6 +251,19 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
 
   // SUBMIT NEW PART
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // After publishing: «add the next one» with the same market, container and contacts
+  const [published, setPublished] = useState('');
+  React.useEffect(() => {
+    try {
+      const last = JSON.parse(localStorage.getItem('kgz-last-seller-place') || 'null');
+      if (!last || last.owner !== account?.id) return;
+      if (last.market) setMarket(last.market);
+      if (last.containerInfo) setContainerInfo(last.containerInfo);
+      if (last.directionsGuide) setDirectionsGuide(last.directionsGuide);
+      if (last.city && KG_CITIES.includes(last.city)) setSellerCity(last.city);
+      if (last.whatsapp) setWhatsapp(last.whatsapp);
+    } catch { /* storage unavailable */ }
+  }, [account?.id]);
 
   const handleCreatePart = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,9 +354,15 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
     } finally {
       setIsSubmitting(false);
     }
-    showNotification(`Запчасть «${newPart.title}» опубликована и уже видна в каталоге.`);
-    
-    // reset form
+    try { localStorage.setItem('kgz-last-seller-place', JSON.stringify({ owner: account?.id, market, containerInfo, directionsGuide, city: sellerCity, whatsapp })); } catch { /* storage unavailable */ }
+    setPublished(newPart.title);
+
+    // reset form: what differs from part to part; the place, contacts and car stay
+    setStockCount(1);
+    setSide('');
+    setAxle('');
+    setHasCompressionVideo(false);
+    setVideoTitle('');
     setIsPreview(false);
     setPartTitle('');
     setPartOEM('');
@@ -381,6 +400,21 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
   ).length;
 
   return (
+    <>
+    {published && (
+      <div className="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-black/75">
+        <div role="dialog" aria-modal="true" aria-label="Деталь опубликована" className="w-full max-w-sm rounded-2xl bg-white text-slate-900 p-5 text-center space-y-3 shadow-2xl">
+          <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
+          <div className="font-black text-lg">Деталь опубликована</div>
+          <div className="text-sm text-slate-600 line-clamp-2" data-no-i18n>{published}</div>
+          <button type="button" onClick={() => { setPublished(''); document.querySelector('.kgz-seller-scroll')?.scrollTo({ top: 0 }); }} className="w-full py-3 rounded-xl bg-[#C8102E] hover:bg-[#a60d26] text-white text-sm font-black cursor-pointer">
+            Добавить следующую
+          </button>
+          <p className="text-xs text-slate-500">Рынок, контейнер, телефон и машина уже заполнены.</p>
+          <button type="button" onClick={() => { setPublished(''); onClose(); }} className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold cursor-pointer">Готово</button>
+        </div>
+      </div>
+    )}
     <div {...backdropClose(onClose, true)} className="fixed inset-0 z-50 flex [align-items:safe_center] justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md overflow-y-auto">
       <div className="kgz-themed relative w-full max-w-5xl bg-neutral-950 border border-neutral-800 rounded-3xl shadow-2xl overflow-hidden my-auto text-white flex flex-col max-h-[92vh]">
         
@@ -422,7 +456,7 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
             }`}
           >
             <Plus size={15} />
-            <span>{isKg ? 'Тетик жүктөө (Сүрөт/Видео)' : 'Загрузка автозапчасти (Фото/Видео)'}</span>
+            <span>{isKg ? 'Тетик жүктөө (сүрөт)' : 'Загрузка автозапчасти (фото)'}</span>
           </button>
           <span className="ml-auto text-[11px] font-normal text-neutral-400">{isKg ? 'Профиль жана буйрутмалар — Жеке кабинетте' : 'Профиль, объявления и заказы — в Личном кабинете'}</span>
         </div>
@@ -436,7 +470,7 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
         )}
 
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="kgz-seller-scroll p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
           
           {/* ======================================================== */}
           {/* TAB 1: UPLOAD PART WITH PHOTO, VIDEO, COMPATIBILITY      */}
@@ -452,7 +486,7 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
                   <p className="text-xs text-neutral-400">
                     {isKg
                       ? 'Кудайберген, Дордой-Авто же башка базардагы контейнериңизден түз сатуу'
-                      : 'Прямая публикация в каталог KGzone с видео замера компрессии, OEM номером и гарантией'}
+                      : 'Прямая публикация в каталог KGzone с фото, OEM номером и гарантией'}
                   </p>
                 </div>
                 <div className="px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500 text-emerald-300 text-xs font-bold">
@@ -810,63 +844,6 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
                 </div>
               </div>
 
-              {/* VIDEO MATERIALS & COMPRESSION INSPECTION (Requirement 3) */}
-              <div className="p-4 rounded-2xl bg-neutral-900 border border-amber-500/30 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Video size={18} className="text-amber-400" />
-                    <div>
-                      <h4 className="font-bold text-white text-sm">
-                        {isKg ? 'Видео-материалдар жана компрессия өлчөө' : 'Загрузка видеоматериалов и замер компрессии'}
-                      </h4>
-                      <p className="text-[11px] text-neutral-400">
-                        {isKg
-                          ? 'Стендде текшерүү же манометр менен компрессия өлчөө видеосу кардарлардын ишенимин 3 эсе жогорулатат'
-                          : 'Видео замера компрессии цилиндров и тест работы на стенде привлекают на 300% больше покупателей'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-300">
-                    <input
-                      type="checkbox"
-                      checked={hasCompressionVideo}
-                      onChange={(e) => setHasCompressionVideo(e.target.checked)}
-                      className="w-4 h-4 rounded text-red-600 focus:ring-0"
-                    />
-                    <span>{isKg ? 'Видео бар' : 'Есть видео замера'}</span>
-                  </label>
-                </div>
-
-                {hasCompressionVideo && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                    <div>
-                      <label className="block text-neutral-300 font-semibold mb-1">
-                        {isKg ? 'Видеонун аталышы' : 'Название видеоролика'}
-                      </label>
-                      <input
-                        type="text"
-                        value={videoTitle}
-                        onChange={(e) => setVideoTitle(e.target.value)}
-                        className="w-full px-3 py-2 bg-neutral-950 border border-neutral-700 rounded-xl text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-neutral-300 font-semibold mb-1">
-                        {isKg ? 'Орточо компрессия (bar)' : 'Средний замер компрессии (bar)'}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={compressionBar}
-                        onChange={(e) => setCompressionBar(Number(e.target.value))}
-                        className="w-full px-3 py-2 bg-neutral-950 border border-neutral-700 rounded-xl text-emerald-400 font-mono font-bold"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
               {/* PHOTO PRESET SELECTOR (Requirement 3) */}
               <div className="space-y-2">
                 <label className="block text-neutral-300 font-semibold text-xs">
@@ -1064,5 +1041,6 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
 
       </div>
     </div>
+    </>
   );
 };
