@@ -10,6 +10,7 @@ export type CompanyStatus = 'unverified' | 'pending' | 'verified' | 'needs_docs'
 
 export interface CompanyProfile {
   name: string;
+  nameEn?: string;
   inn: string;
   legalAddress: string;
   actualAddress: string;

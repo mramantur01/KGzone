@@ -41,6 +41,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
   const [city, setCity] = useState('Бишкек');
   const [password2, setPassword2] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [companyNameEn, setCompanyNameEn] = useState('');
   const [inn, setInn] = useState('');
   const [legalAddress, setLegalAddress] = useState('');
   const [actualAddress, setActualAddress] = useState('');
@@ -130,7 +131,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
         checkId: phoneCheck ? checkId : undefined,
         code: phoneCheck ? code.replace(/\D/g, '') : undefined,
         company: accountType === 'legal'
-          ? { name: companyName.trim(), inn: inn.trim(), legalAddress: legalAddress.trim(), actualAddress: actualAddress.trim(), contactPerson: name.trim(), contactPhone: phone, contactEmail: email.trim() }
+          ? { name: companyName.trim(), nameEn: companyNameEn.trim() || undefined, inn: inn.trim(), legalAddress: legalAddress.trim(), actualAddress: actualAddress.trim(), contactPerson: name.trim(), contactPhone: phone, contactEmail: email.trim() }
           : undefined,
       })
     );
@@ -339,8 +340,13 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, notice, initialTab
               {accountType === 'legal' && (
                 <div className="space-y-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <div>
-                    <label className={labelCls}>Название магазина *</label>
+                    <label className={labelCls}>Название магазина по-русски *</label>
                     <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="ОсОО «...»" required maxLength={160} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Название латиницей (English)</label>
+                    <input value={companyNameEn} onChange={(e) => setCompanyNameEn(e.target.value)} placeholder="Например: Japan Motors KG" maxLength={160} className={inputCls} />
+                    <p className="mt-1 text-[11px] text-slate-500">Если магазин известен и под английским названием, напишите его здесь. Необязательно.</p>
                   </div>
                   <div>
                     <label className={labelCls}>ИНН *</label>

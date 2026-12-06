@@ -2218,6 +2218,8 @@ type CompanyStatus = 'unverified' | 'pending' | 'verified' | 'needs_docs' | 'rej
 
 interface CompanyProfile {
   name: string;
+  /** The same name in Latin letters (optional) */
+  nameEn?: string;
   inn: string;
   legalAddress: string;
   actualAddress: string;
@@ -2451,6 +2453,7 @@ async function audit(actor: UserRecord | 'admin-token', action: string, target: 
 function sanitizeCompany(body: any, previous?: CompanyProfile): CompanyProfile {
   return {
     name: str(body?.name, 160),
+    nameEn: str(body?.nameEn, 160) || undefined,
     inn: str(body?.inn, 20).replace(/\D/g, ''),
     legalAddress: str(body?.legalAddress, 200),
     actualAddress: str(body?.actualAddress, 200),
@@ -3376,6 +3379,7 @@ app.get('/api/sellers/:id', asyncRoute(async (req: Request, res: Response) => {
     seller: {
       id: seller.id,
       name: seller.company?.name || seller.name,
+      nameEn: seller.company?.nameEn || undefined,
       accountType: seller.accountType,
       verified: seller.accountType !== 'legal' && Boolean(seller.verifiedSeller),
       avatarUrl: seller.avatarUrl || seller.shop?.logoUrl || undefined,
@@ -3466,6 +3470,7 @@ app.get('/api/sellers/:id/reviews', asyncRoute(async (req: Request, res: Respons
     seller: {
       id: seller.id,
       name: seller.company?.name || seller.name,
+      nameEn: seller.company?.nameEn || undefined,
       accountType: seller.accountType,
       verified: Boolean(seller.verifiedSeller || seller.company?.status === 'verified'),
       since: seller.createdAt,

@@ -5075,5 +5075,9 @@
  "Свернуть категории": "Hide categories",
  "Категории": "Categories",
  "Ещё категории": "More categories",
- "Ещё фильтры: состояние, цена…": "More filters: condition, price…"
+ "Ещё фильтры: состояние, цена…": "More filters: condition, price…",
+ "Название магазина по-русски *": "Shop name in Russian *",
+ "Название латиницей (English)": "Name in Latin letters (English)",
+ "Например: Japan Motors KG": "For example: Japan Motors KG",
+ "Если магазин известен и под английским названием, напишите его здесь. Необязательно.": "If the shop is also known by an English name, write it here. Optional."
 }

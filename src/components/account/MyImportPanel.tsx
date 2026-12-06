@@ -3,11 +3,14 @@ import { Upload, Download, Loader2, FileSpreadsheet } from 'lucide-react';
 import { importMyParts } from '../../api/myListings';
 import { IMPORT_TEMPLATE, rowsToParts } from '../../utils/csv';
 import { PRICE_FILE_ACCEPT, readPriceFile } from '../../utils/xlsx';
+import { MyListingsPanel } from './MyListingsPanel';
 
 type Result = { created: number; updated: number; errors: { row: number; error: string }[]; noPhoto: number; moderation: string };
 
 // Seller uploads a whole price list from Excel (.xlsx) or CSV instead of adding parts one by one
-export const MyImportPanel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+export const MyImportPanel: React.FC<{ onDone: () => void; onSellPart?: () => void; onSellCar?: () => void }> = ({ onDone, onSellPart, onSellCar }) => {
+  // the list below is reloaded after every upload
+  const [listKey, setListKey] = useState(0);
   const [preview, setPreview] = useState<ReturnType<typeof rowsToParts> | null>(null);
   const [fileName, setFileName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,6 +39,7 @@ export const MyImportPanel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       }
       setResult(total);
       setPreview(null);
+      setListKey((k) => k + 1);
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -49,6 +53,7 @@ export const MyImportPanel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   };
 
   return (
+    <div className="space-y-4">
     <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
       <div>
         <h1 className="text-xl font-black text-slate-900">Загрузить прайс</h1>
@@ -95,6 +100,9 @@ export const MyImportPanel: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           )}
         </div>
       )}
+    </div>
+    {/* the seller's goods, the same list as in «Мои объявления»: prices, stock, add a photo */}
+    <MyListingsPanel key={listKey} onSellPart={onSellPart || (() => undefined)} onSellCar={onSellCar || (() => undefined)} />
     </div>
   );
 };

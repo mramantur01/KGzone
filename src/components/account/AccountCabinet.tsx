@@ -96,7 +96,7 @@ export const AccountCabinet: React.FC<Props> = (props) => {
   const [showClaim, setShowClaim] = useState(false);
 
   // Company form
-  const [company, setCompany] = useState({ name: '', inn: '', legalAddress: '', actualAddress: '', contactPerson: '', contactPhone: '', contactEmail: '', bankDetails: '' });
+  const [company, setCompany] = useState({ name: '', nameEn: '', inn: '', legalAddress: '', actualAddress: '', contactPerson: '', contactPhone: '', contactEmail: '', bankDetails: '' });
   const [companyMsg, setCompanyMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [myCount, setMyCount] = useState<number | null>(null);
@@ -286,7 +286,7 @@ export const AccountCabinet: React.FC<Props> = (props) => {
             </div>
           )}
 
-          {section === 'import' && <MyImportPanel onDone={() => { setSection('listings'); listMyListings().then((r) => setMyCount(r.parts.length + r.cars.length)).catch(() => undefined); }} />}
+          {section === 'import' && <MyImportPanel onSellPart={onSellPart} onSellCar={onSellCar} onDone={() => { setSection('listings'); listMyListings().then((r) => setMyCount(r.parts.length + r.cars.length)).catch(() => undefined); }} />}
 
           {section === 'favorites' && (
             <div className="space-y-4">
@@ -367,7 +367,8 @@ export const AccountCabinet: React.FC<Props> = (props) => {
               {user.company.statusComment && <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Комментарий администратора: {user.company.statusComment}</p>}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {([
-                  ['name', 'Название магазина *'],
+                  ['name', 'Название магазина по-русски *'],
+                  ['nameEn', 'Название латиницей (English)'],
                   ['inn', 'ИНН *'],
                   ['legalAddress', 'Юридический адрес *'],
                   ['actualAddress', 'Фактический адрес (склад, магазин)'],

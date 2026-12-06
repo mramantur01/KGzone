@@ -13,6 +13,7 @@ import { partHaystack, smartMatch } from '../../utils/smartSearch';
 interface SellerProfile {
   id: string;
   name: string;
+  nameEn?: string;
   accountType: 'individual' | 'legal';
   verified: boolean;
   official?: boolean;
@@ -104,6 +105,7 @@ export const ShopPage: React.FC<{ sellerId: string; onOpenPart: (part: AutoPartI
           <div className="flex-1 min-w-0">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 flex flex-wrap items-center gap-2" data-no-i18n>
               {seller.name}
+              {seller.nameEn && seller.nameEn !== seller.name ? <span className="text-sm font-semibold text-slate-500">({seller.nameEn})</span> : null}
               {seller.official ? <OfficialCompanyBadge /> : seller.verified && <VerifiedSellerBadge withLabel size={12} />}
             </h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
