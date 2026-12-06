@@ -670,6 +670,8 @@ app.post('/api/cart/checkout', asyncRoute(async (req: Request, res: Response) =>
 const isOpenOrder = (o: any) => !['Выполнен', 'Отменен'].includes(o.status);
 const stockFields = (count: number) => ({ stockCount: count, inStock: count > 0, stockStatus: count > 1 ? 'В наличии' : count === 1 ? 'Осталось мало' : 'Нет в наличии', stockCheckedAt: new Date().toISOString() });
 const STALE_STOCK_DAYS = 30;
+const CAR_CHECK_DAYS = Number(process.env.CAR_CHECK_DAYS ?? 30);
+const CAR_ANSWER_DAYS = Number(process.env.CAR_ANSWER_DAYS ?? 7);
 const stockAge = (p: any) => Date.now() - Date.parse(p.stockCheckedAt || p.updatedAt || p.createdAt || 0);
 
 /** Orders for the seller's parts (newest first), with the stock that is on the site now */
@@ -1397,6 +1399,30 @@ async function sweepSales(parts: any[]) {
     if (!u || (u.stockReminderAt && now - Date.parse(u.stockReminderAt) < STALE_STOCK_DAYS * 86_400_000)) continue;
     await updateRecord('users', ownerId, { stockReminderAt: new Date().toISOString() });
     await notifyUser(ownerId, `📦 Наличие ${n} товар(ов) не подтверждали больше месяца.\nОткройте Личный кабинет → «Заказы покупателей» и нажмите «Наличие верное» или исправьте количество.\n${SITE_URL}/kabinet`);
+  }
+  // Cars: a month after posting (or after the last «Ещё продаётся») ask «is it still for sale?» — the answer buttons are in «Мои объявления»
+  const cars = await listRecords<any>('cars');
+  const asked = new Map<string, string[]>();
+  const archived = new Map<string, string[]>();
+  for (const c of cars) {
+    // No answer for 7 days: the car goes to «Архив» (the seller can bring it back with one button)
+    if (c.ownerId && isLive(c) && c.soldAsk && now - (Date.parse(c.soldAsk) || now) >= CAR_ANSWER_DAYS * 86_400_000) {
+      const t = new Date().toISOString();
+      await updateRecord('cars', c.id, { listingStatus: 'inactive', statusChangedAt: t, archivedAt: t, soldAsk: undefined });
+      archived.set(c.ownerId, [...(archived.get(c.ownerId) || []), [c.brand, c.model, c.year].filter(Boolean).join(' ') || 'Автомобиль']);
+      continue;
+    }
+    if (!c.ownerId || !isLive(c) || c.soldAsk) continue;
+    const last = Date.parse(c.confirmedAt || c.raisedAt || c.updatedAt || c.createdAt || '') || now;
+    if (now - last < CAR_CHECK_DAYS * 86_400_000) continue;
+    await updateRecord('cars', c.id, { soldAsk: new Date().toISOString() });
+    asked.set(c.ownerId, [...(asked.get(c.ownerId) || []), [c.brand, c.model, c.year].filter(Boolean).join(' ') || 'Автомобиль']);
+  }
+  for (const [ownerId, names] of archived) {
+    await notifyUser(ownerId, `🗄 Не получили ответ ${CAR_ANSWER_DAYS} дней — убрали с сайта в «Архив»: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` и ещё ${names.length - 3}` : ''}\nЕсли ещё продаётся: Личный кабинет → «Мои объявления» → «Архив» → вернуть в активные.\n${SITE_URL}/kabinet`);
+  }
+  for (const [ownerId, names] of asked) {
+    await notifyUser(ownerId, `❓ Ещё продаётся? ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` и ещё ${names.length - 3}` : ''}\nОтветьте в Личном кабинете → «Мои объявления»: «Продано» или «Ещё есть». Так покупатели не звонят по проданной машине.\n${SITE_URL}/kabinet`);
   }
 }
 
@@ -2977,7 +3003,7 @@ app.post('/api/my/:kind/:id/sold-answer', requireUser, asyncRoute(async (req: Re
   const sold = req.body?.sold === true;
   const updated = await updateRecord<any>(own.kind, own.item.id, sold
     ? { listingStatus: 'sold', statusChangedAt: new Date().toISOString(), soldAsk: undefined }
-    : { soldAsk: undefined });
+    : { soldAsk: undefined, confirmedAt: new Date().toISOString(), ...(own.kind === 'parts' ? { stockCheckedAt: new Date().toISOString() } : {}) });
   await closeSoldReports(own.item.id, sold ? 'resolved' : 'dismissed');
   res.json({ success: true, item: updated });
 }));
