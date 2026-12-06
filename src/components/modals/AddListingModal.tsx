@@ -62,6 +62,8 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [photoMenu, setPhotoMenu] = useState(false);
 
   if (!isOpen) return null;
 
@@ -241,23 +243,37 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
                   {photos.length + uploading < MAX_PHOTOS && (
                     <button
                       type="button"
-                      onClick={() => fileInput.current?.click()}
+                      onClick={() => setPhotoMenu((v) => !v)}
                       className="aspect-[4/3] rounded-lg border-2 border-dashed border-slate-300 hover:border-[#C8102E] text-slate-500 hover:text-[#C8102E] flex flex-col items-center justify-center gap-1 text-[11px] font-bold cursor-pointer"
                     >
                       <ImageIcon size={20} />
-                      <span>Добавить фото</span>
+                      <span>Загрузить фото</span>
                     </button>
                   )}
                 </div>
+                {photoMenu && photos.length + uploading < MAX_PHOTOS && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    <button type="button" onClick={() => { setPhotoMenu(false); fileInput.current?.click(); }} className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer">🖼 Из галереи</button>
+                    <button type="button" onClick={() => { setPhotoMenu(false); cameraInput.current?.click(); }} className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer">📷 Снять на камеру</button>
+                  </div>
+                )}
+                <input
+                  ref={cameraInput}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
+                />
                 <input
                   ref={fileInput}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept="image/*"
                   multiple
                   className="hidden"
                   onChange={(e) => handleFiles(e.target.files)}
                 />
-                <p className="text-[11px] text-slate-500 mt-1">Объявления с фото продаются в несколько раз быстрее. Первое фото — главное.</p>
+                <p className="text-[11px] text-slate-500 mt-1">Объявления с фото продаются в несколько раз быстрее. Первое фото — главное. Несколько фото сразу: в галерее нажмите и подержите первое фото, потом отметьте остальные.</p>
                 {photoError && <p className="text-xs text-red-600 mt-1">{photoError}</p>}
               </div>
 

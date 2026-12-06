@@ -117,6 +117,7 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
   // Seller's own photos of this exact part (Vercel Blob); at least one is required
   const [ownPhotos, setOwnPhotos] = useState<string[]>([]);
   const [photoUploading, setPhotoUploading] = useState(0);
+  const [photoMenu, setPhotoMenu] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   // Advice per photo (dark, blurry, small) — the photo is still uploaded
@@ -870,19 +871,40 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
                     </div>
                   ))}
                   {ownPhotos.length + photoUploading < 8 && (
-                    <label className="w-24 h-20 rounded-xl border-2 border-dashed border-neutral-600 hover:border-red-500 text-neutral-300 flex flex-col items-center justify-center text-[10px] font-bold text-center cursor-pointer px-1">
+                    <button
+                      type="button"
+                      onClick={() => setPhotoMenu((v) => !v)}
+                      className="w-24 h-20 rounded-xl border-2 border-dashed border-neutral-600 hover:border-red-500 text-neutral-300 flex flex-col items-center justify-center text-[10px] font-bold text-center cursor-pointer px-1"
+                    >
                       <span className="text-lg leading-none">+</span>
-                      <span>Загрузить своё фото</span>
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => { handlePhotoFiles(e.target.files); e.target.value = ''; }}
-                      />
-                    </label>
+                      <span>Загрузить фото</span>
+                    </button>
                   )}
                 </div>
+                {photoMenu && ownPhotos.length + photoUploading < 8 && (
+                  <div className="flex flex-wrap gap-2">
+                    <label className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white text-xs font-bold cursor-pointer">
+                      🖼 Из галереи
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => { handlePhotoFiles(e.target.files); e.target.value = ''; setPhotoMenu(false); }}
+                      />
+                    </label>
+                    <label className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 text-white text-xs font-bold cursor-pointer">
+                      📷 Снять на камеру
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => { handlePhotoFiles(e.target.files); e.target.value = ''; setPhotoMenu(false); }}
+                      />
+                    </label>
+                  </div>
+                )}
                 {photoError && <p className="text-[11px] text-red-400">{photoError}</p>}
                 {photoTips.length > 0 && (
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] space-y-0.5">
@@ -900,7 +922,8 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
                   </div>
                 )}
                 <p className="text-[11px] text-neutral-500">
-                  {ownPhotos.length ? 'Будут показаны ваши фото.' : 'Обязательно: сфотографируйте именно эту деталь (до 8 фото). Чужие фото и картинки из интернета не принимаются.'}
+                  {ownPhotos.length ? 'Будут показаны ваши фото. Можно добавить ещё.': 'Обязательно: сфотографируйте именно эту деталь (до 8 фото). Чужие фото и картинки из интернета не принимаются.'}
+                  {' '}Несколько фото сразу: в галерее нажмите и подержите первое фото, потом отметьте остальные.
                 </p>
               </div>
 
