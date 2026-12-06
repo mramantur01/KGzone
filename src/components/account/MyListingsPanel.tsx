@@ -1,6 +1,6 @@
 import { ShopStickerModal } from './ShopStickerModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QrCode, Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
+import { Pencil, QrCode, Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
 import {
   deleteMyListing, editMyListing, listMyListings, raiseMyListing, setMyListingStatus, answerSoldAsk, setMySale, cancelMySale, releaseMyReservation,
   type ListingKind, type MyCar, type MyPart,
@@ -569,8 +569,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                       )}
                       {/* price and stock on phones */}
                       <div className="sm:hidden mt-1.5 flex items-center justify-between gap-2">
-                        <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(priceOf(r)) })} className="font-black text-slate-900 text-[15px] whitespace-nowrap text-left cursor-pointer">
-                          {priceText(r)}
+                        <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(priceOf(r)) })} aria-label="Изменить цену" className="font-black text-slate-900 text-[15px] whitespace-nowrap text-left cursor-pointer inline-flex items-center gap-1.5">
+                          {priceText(r)}<Pencil size={13} className="text-slate-400" />
                         </button>
                         {isPart(r) && b !== 'sold' && b !== 'rejected' && (
                           <div className={`inline-flex items-center border rounded-lg overflow-hidden ${r.item.stockCount <= 0 ? 'border-amber-400' : 'border-slate-300'}`}>
@@ -609,8 +609,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                           className="w-full px-2 py-1 border border-[#1d6fb8] rounded-md text-sm font-bold"
                         />
                       ) : (
-                        <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(priceOf(r)) })} title="Изменить цену" className="font-black text-slate-900 hover:text-[#1d6fb8] border-b border-dashed border-transparent hover:border-[#1d6fb8] cursor-pointer">
-                          {priceText(r)}
+                        <button type="button" onClick={() => setPriceEdit({ id: item.id, value: String(priceOf(r)) })} title="Изменить цену" className="font-black text-slate-900 hover:text-[#1d6fb8] cursor-pointer inline-flex items-center gap-1.5">
+                          {priceText(r)}<Pencil size={13} className="text-slate-400" />
                         </button>
                       )}
                     </div>
