@@ -445,7 +445,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
 
       {/* Tabs */}
       <div className="mt-3 px-3 sm:px-5 flex gap-5 overflow-x-auto border-b border-slate-200 text-sm whitespace-nowrap">
-        {BUCKETS.filter((b) => b.id === 'active' || counts[b.id] > 0).map((b) => (
+        {BUCKETS.filter((b) => b.id === 'active' || b.id === 'archive' || counts[b.id] > 0).map((b) => (
           <button
             key={b.id}
             type="button"
