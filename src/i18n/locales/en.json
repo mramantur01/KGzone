@@ -5087,5 +5087,8 @@
  "Снять на камеру": "Take with camera",
  "Будут показаны ваши фото. Можно добавить ещё.": "Your photos will be shown. You can add more.",
  "🖼 Из галереи": "🖼 From gallery",
- "📷 Снять на камеру": "📷 Take with camera"
+ "📷 Снять на камеру": "📷 Take with camera",
+ "Указывается номер вашего аккаунта.": "Your account phone number is used.",
+ "Можно указать только свой номер телефона.": "You can only enter your own phone number.",
+ "Можно держать на сайте не больше {} машин одновременно. Отметьте проданные как «Продано» или снимите ненужные.": "You can keep at most {} cars on the site at once. Mark sold ones as «Sold» or take down the ones you no longer need."
 }

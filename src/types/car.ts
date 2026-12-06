@@ -201,6 +201,8 @@ export interface UserProfile {
   avatar: string;
   activeRole: 'buyer' | 'seller';
   siteRole: UserSiteRole;
+  /** The site owner's own account (the only one who may write someone else's phone in a listing) */
+  isOwner?: boolean;
   isApprovedAdmin: boolean;
   adminRequestStatus?: 'none' | 'pending' | 'approved' | 'rejected';
   walletBalanceKgs: number;

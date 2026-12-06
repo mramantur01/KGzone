@@ -114,6 +114,7 @@ function accountToProfile(a: Account | null): UserProfile {
     avatar: '',
     activeRole: 'seller',
     siteRole: a?.role === 'admin' ? 'owner' : a?.role === 'moderator' ? 'admin' : 'user',
+    isOwner: Boolean(a?.isOwner),
     isApprovedAdmin: a?.role === 'admin' || a?.role === 'moderator',
     adminRequestStatus: 'none',
     walletBalanceKgs: 0,

@@ -509,9 +509,11 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
                     value={sellerPhone}
                     onChange={(e) => setSellerPhone(e.target.value)}
                     placeholder="+996 700 123 456"
-                    className={`${inputCls} font-mono font-semibold`}
+                    readOnly={!currentUser?.isOwner}
+                    className={`${inputCls} font-mono font-semibold ${currentUser?.isOwner ? '' : 'opacity-70'}`}
                     required
                   />
+                  {!currentUser?.isOwner && <p className="mt-1 text-[11px] text-slate-500">Указывается номер вашего аккаунта.</p>}
                 </div>
               </div>
 

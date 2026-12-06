@@ -2165,15 +2165,33 @@ app.post('/api/cars', requireUser, asyncRoute(async (req: Request, res: Response
   const car = sanitizeCar(req.body || {});
   const problem = carProblem(car);
   if (problem) return res.status(400).json({ success: false, error: problem });
-  const phone = car.sellerPhone.replace(/\D/g, '');
-  const pendingFromPhone = (await listRecords('cars')).filter(
-    (c: any) => c.moderation?.status === 'pending' && c.sellerPhone?.replace(/\D/g, '') === phone
-  ).length;
-  if (pendingFromPhone >= 5) {
-    return res.status(429).json({ success: false, error: 'Слишком много объявлений на проверке с этого номера. Дождитесь модерации.' });
+  const allCars = await listRecords<any>('cars');
+  if (!owner.isOwner) {
+    // Only the site owner may write someone else's phone: everybody else uses their own number (or the shop's contact number)
+    const digits = car.sellerPhone.replace(/\D/g, '');
+    const mine = [owner.phone, owner.company?.contactPhone].filter(Boolean).map((p) => String(p).replace(/\D/g, ''));
+    if (!mine.includes(digits)) {
+      return res.status(400).json({ success: false, error: 'Можно указать только свой номер телефона.' });
+    }
+    // Cars on the site at the same time (not sold, not taken off, not in the archive): private sellers 5, dealerships (legal accounts) 10
+    const max = owner.accountType === 'legal' ? 10 : 5;
+    const onSite = allCars.filter((c: any) => c.ownerId === owner.id && c.moderation?.status !== 'rejected' && (c.listingStatus ?? 'active') === 'active' && !c.archivedAt).length;
+    if (onSite >= max) {
+      return res.status(429).json({ success: false, error: `Можно держать на сайте не больше ${max} машин одновременно. Отметьте проданные как «Продано» или снимите ненужные.` });
+    }
+  }
+  // The owner can post a car for another phone number (to promote the site): if that number belongs to a registered user,
+  // the car goes to their cabinet and their notifications; otherwise it stays with the owner
+  let carOwnerId = owner.id;
+  if (owner.isOwner) {
+    const digits = car.sellerPhone.replace(/\D/g, '');
+    if (digits && digits !== String(owner.phone).replace(/\D/g, '')) {
+      const other = (await listRecords<UserRecord>('users')).find((u) => String(u.phone).replace(/\D/g, '') === digits && !u.blocked);
+      if (other) carOwnerId = other.id;
+    }
   }
   const now = new Date().toISOString();
-  const record = { id: `car-${randomUUID()}`, ...car, ownerId: owner.id, createdAt: now, moderation: { status: 'pending', submittedAt: now } };
+  const record = { id: `car-${randomUUID()}`, ...car, ownerId: carOwnerId, createdAt: now, moderation: { status: 'pending', submittedAt: now } };
   await insertRecord('cars', record);
   await notifyAdmin(
     `🚗 Новое объявление на модерации\n${record.title} · ${record.priceUsd}\n${record.city} · ${record.mileageKm} км\n` +
