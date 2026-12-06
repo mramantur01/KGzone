@@ -71,7 +71,7 @@ export function useCompany(userId: string | undefined) {
   return { info, loaded, reload };
 }
 
-const after = async <T,>(p: Promise<T>) => { const r = await p; refreshParts(); return r; };
+const after = async <T,>(p: Promise<T>) => { const r = await p; refreshParts(true); return r; };
 
 export const listCompanyParts = () => call<{ parts: CompanyPart[] }>('/api/company/parts').then((r) => r.parts);
 export const createCompanyPart = (part: Record<string, unknown>) => after(call('/api/company/parts', { method: 'POST', body: JSON.stringify(part) }));

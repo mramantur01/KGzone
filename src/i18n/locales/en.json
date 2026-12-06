@@ -5069,5 +5069,11 @@
  "Заполнять не обязательно. Если видео есть, оно поможет покупателю убедиться, что деталь рабочая": "Optional. If you have a video, it helps the buyer see that the part works",
  "Загрузка автозапчасти (фото)": "Upload a part (photos)",
  "Прямая публикация в каталог KGzone с фото, OEM номером и гарантией": "Direct publishing to the KGzone catalog with photos, OEM number and warranty",
- "Фильтр: контрактные двигатели из Японии": "Filter: contract engines from Japan"
+ "Фильтр: контрактные двигатели из Японии": "Filter: contract engines from Japan",
+ "Свернуть фильтры": "Hide filters",
+ "Все фильтры: марка, год, цена…": "All filters: make, year, price…",
+ "Свернуть категории": "Hide categories",
+ "Категории": "Categories",
+ "Ещё категории": "More categories",
+ "Ещё фильтры: состояние, цена…": "More filters: condition, price…"
 }

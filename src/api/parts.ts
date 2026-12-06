@@ -27,17 +27,18 @@ const emit = () => {
 };
 
 type Portion = { parts: AutoPartItem[]; pages?: number };
-const portion = (page: number) => call<Portion>(`/api/parts?page=${page}`);
+// «fresh» asks around the shared copies: after the seller's own change the new price must show at once
+const portion = (page: number, fresh = false) => call<Portion>(`/api/parts?page=${page}${fresh ? `&t=${Date.now()}` : ''}`);
 
-export async function refreshParts() {
+export async function refreshParts(fresh = false) {
   try {
-    const first = await portion(0);
+    const first = await portion(0, fresh);
     const pages = first.pages || 1;
     // First visit: show the first portion at once, the rest arrives behind it
     if (!approved.length && pages > 1) { approved = first.parts; emit(); }
     const all = [...first.parts];
     for (let from = 1; from < pages; from += 4) {
-      const group = await Promise.all(Array.from({ length: Math.min(4, pages - from) }, (_, i) => portion(from + i)));
+      const group = await Promise.all(Array.from({ length: Math.min(4, pages - from) }, (_, i) => portion(from + i, fresh)));
       group.forEach((g) => all.push(...g.parts));
     }
     // a good added between two portions can come twice
@@ -73,13 +74,13 @@ export const moderatePart = async (id: string, action: 'approve' | 'reject', rea
   const r = await call<{ part: ModeratedPart }>(`/api/admin/parts/${encodeURIComponent(id)}/moderate`, {
     method: 'PATCH', body: JSON.stringify({ action, reason }),
   }, true);
-  await refreshParts();
+  await refreshParts(true);
   return r.part;
 };
 
 export const adminAddPart = async (part: Partial<AutoPartItem>) => {
   const r = await call<{ part: AutoPartItem }>('/api/admin/parts', { method: 'POST', body: JSON.stringify(part) }, true);
-  await refreshParts();
+  await refreshParts(true);
   return r.part;
 };
 
@@ -87,11 +88,11 @@ export const adminUpdatePart = async (id: string, patch: Partial<AutoPartItem>) 
   const r = await call<{ part: ModeratedPart }>(`/api/admin/parts/${encodeURIComponent(id)}`, {
     method: 'PATCH', body: JSON.stringify(patch),
   }, true);
-  await refreshParts();
+  await refreshParts(true);
   return r.part;
 };
 
 export const adminDeletePart = async (id: string) => {
   await call(`/api/admin/parts/${encodeURIComponent(id)}`, { method: 'DELETE' }, true);
-  await refreshParts();
+  await refreshParts(true);
 };

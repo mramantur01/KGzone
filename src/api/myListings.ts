@@ -29,7 +29,7 @@ export const listMyListings = () => call<{ parts: MyPart[]; cars: MyCar[] }>('/a
 
 const after = async <T,>(p: Promise<T>) => {
   const r = await p;
-  refreshParts();
+  refreshParts(true);
   refreshCars();
   return r;
 };

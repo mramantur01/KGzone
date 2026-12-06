@@ -67,7 +67,7 @@ function initStore(seed: Record<Collection, any[]>): Promise<void> {
 
 // The public catalog is built once and remembered for a short while, so many visitors do not read the
 // whole database each time. A change to the goods themselves drops it at once.
-const CATALOG_CACHE_MS = Number(process.env.CATALOG_CACHE_MS ?? 30_000);
+const CATALOG_CACHE_MS = Number(process.env.CATALOG_CACHE_MS ?? 5_000);
 const CATALOG_PAGE = Math.max(1, Number(process.env.CATALOG_PAGE_SIZE ?? 300));
 let catalogCache: { at: number; list: Promise<any[]> } | null = null;
 /** Fields that change all the time (counters) and need not appear in the catalog at once */
@@ -1906,7 +1906,7 @@ app.get('/api/parts', asyncRoute(async (req: Request, res: Response) => {
     entry.list.catch(() => { if (catalogCache === entry) catalogCache = null; });
   }
   const all = await catalogCache.list;
-  res.setHeader('Cache-Control', CATALOG_CACHE_MS ? 'public, max-age=0, s-maxage=30, stale-while-revalidate=30' : 'no-store');
+  res.setHeader('Cache-Control', CATALOG_CACHE_MS ? 'public, max-age=0, s-maxage=5, stale-while-revalidate=10' : 'no-store');
   if (req.query.page === undefined) return res.json({ success: true, parts: all });
   const page = Math.max(0, parseInt(String(req.query.page), 10) || 0);
   res.json({ success: true, parts: all.slice(page * CATALOG_PAGE, (page + 1) * CATALOG_PAGE), total: all.length, pages: Math.max(1, Math.ceil(all.length / CATALOG_PAGE)) });
@@ -4869,7 +4869,8 @@ app.get(/^\/(zapchasti|zapchast|avto|sto|faq|akcii|otzyvy|novosti|kabinet|pravil
       const html = page && renderSeo(page, req.query.lang === 'kg' ? 'kg' : 'ru');
       if (!html) return next();
       res.status(page!.status || 200);
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
+      // a changed price must show up within about a minute (Google and shared links read this page)
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=30');
       res.type('html').send(html);
     })
     .catch((err) => { console.error('[SEO] render failed:', err); next(); });

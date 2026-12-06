@@ -79,6 +79,7 @@ import {
   Video,
   Eye,
   SlidersHorizontal,
+  ChevronDown,
   Calendar,
   LayoutGrid,
   List,
@@ -167,6 +168,9 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   // View mode: Grid vs Drom-style Rows
   const [chosenView, setViewMode] = useState<'grid' | 'rows'>('grid');
   // Phones always get the compact rows list (easier to scan on a narrow screen)
+  // phones: only the search is in sight; the other filters and categories open with one button
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [moreCategories, setMoreCategories] = useState(false);
   const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
   React.useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)');
@@ -895,6 +899,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   // A guest goes to registration first, also from example listings
   const orderPart = (part: AutoPartItem) => { if (!guestToSignUp() && !demoBlocked(part)) setOrderedPart(part); };
 
+  const activeFilterCount = [selectedBrand, selectedModel, selectedYear, selectedCondition !== 'Все' && selectedCondition, selectedOriginalType !== 'Все' && selectedOriginalType, sideFilter, axleFilter, makerFilter, priceMin, priceMax, sellerTypeFilter !== 'Все' && sellerTypeFilter, deliveryFilter !== 'Все' && deliveryFilter, onlyInStock, onlyVerified, onlyWithPhoto, onlyFavorites].filter(Boolean).length;
+
   const handleWhatsAppOrder = (part: AutoPartItem) => {
     if (demoBlocked(part)) return;
     recordContact('part', part.id, 'whatsapp');
@@ -1041,6 +1047,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             )}
           </div>
 
+
           {/* Detailed Filters: Brand, Model, Year, Condition, Original/Analog, Price Range */}
           <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 pt-3 border-t border-neutral-800 text-xs">
             {/* Brand */}
@@ -1132,7 +1139,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </div>
 
             {/* Condition: Новая / Б/У */}
-            <div>
+            <div className={`${moreFilters ? '' : 'max-md:hidden'}`}>
               <span className="block text-neutral-400 font-semibold mb-1">{isKg ? 'Абалы:' : 'Состояние:'}</span>
               <select
                 value={selectedCondition}
@@ -1148,7 +1155,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </div>
 
             {/* Original vs Analog */}
-            <div>
+            <div className={`${moreFilters ? '' : 'max-md:hidden'}`}>
               <span className="block text-neutral-400 font-semibold mb-1">{isKg ? 'Подлинность:' : 'Подлинность:'}</span>
               <select
                 value={selectedOriginalType}
@@ -1162,7 +1169,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </div>
 
             {/* Left / right, front / rear */}
-            <div>
+            <div className={`${moreFilters ? '' : 'max-md:hidden'}`}>
               <span className="block text-neutral-400 font-semibold mb-1">Сторона и ось:</span>
               <div className="grid grid-cols-2 gap-1">
                 {(['left', 'right'] as Side[]).map((v) => (
@@ -1176,7 +1183,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
             {/* Part maker: KYB, Denso, original Toyota ... */}
             {makerOptions.length > 0 && (
-              <div>
+              <div className={`${moreFilters ? '' : 'max-md:hidden'}`}>
                 <span className="block text-neutral-400 font-semibold mb-1">Производитель:</span>
                 <select value={makerFilter} onChange={(e) => setMakerFilter(e.target.value)} className="w-full px-2.5 py-2.5 bg-neutral-950 border border-neutral-700 rounded-xl text-white font-medium" data-no-i18n>
                   <option value="">Любой</option>
@@ -1186,7 +1193,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             )}
 
             {/* Price Range (От - До в сомах) */}
-            <div>
+            <div className={`${moreFilters ? '' : 'max-md:hidden'}`}>
               <span className="block text-neutral-400 font-semibold mb-1">{isKg ? 'Баасы (сом):' : 'Цена (сом):'}</span>
               <div className="flex items-center gap-1">
                 <input
@@ -1207,8 +1214,21 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </div>
           </div>
 
+          {/* phones: «Все фильтры» opens the rest */}
+          <button
+            type="button"
+            onClick={() => setMoreFilters((v) => !v)}
+            aria-expanded={moreFilters}
+            className="md:hidden mt-3 mb-1 w-full py-2.5 rounded-2xl border border-neutral-700 bg-neutral-950 text-neutral-200 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <SlidersHorizontal size={16} />
+            <span>{moreFilters ? 'Свернуть фильтры' : 'Ещё фильтры: состояние, цена…'}</span>
+            {!moreFilters && activeFilterCount > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-black flex items-center justify-center">{activeFilterCount}</span>}
+            <ChevronDown size={16} className={moreFilters ? 'rotate-180' : ''} />
+          </button>
+
           {/* Seller type, delivery, VIN and quick toggles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-3 mt-3 border-t border-neutral-800 text-xs">
+          <div className={`${moreFilters ? '' : 'max-md:hidden'} grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-3 mt-3 border-t border-neutral-800 text-xs`}>
             <div>
               <span className="block text-neutral-400 font-semibold mb-1">{isKg ? 'Сатуучу:' : 'Продавец:'}</span>
               <select
@@ -1298,7 +1318,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-x-5 gap-y-2 pt-3 text-xs text-neutral-300">
+          <div className={`${moreFilters ? '' : 'max-md:hidden'} flex flex-wrap gap-x-5 gap-y-2 pt-3 text-xs text-neutral-300`}>
             {[
               { checked: onlyWithPhoto, set: setOnlyWithPhoto, label: isKg ? 'Сүрөтү барлар гана' : 'Только с фото' },
               { checked: onlyVerified, set: setOnlyVerified, label: isKg ? '👑 Текшерилген сатуучулар' : '👑 Только проверенные продавцы' },
@@ -1315,8 +1335,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
         {/* 3. 12 CATEGORIES RIBBON WITH SUB-PARTS */}
         <div className="mb-6 space-y-2.5">
           <div className="flex items-center gap-2 flex-wrap pb-2 text-xs font-bold">
-            {categoriesData.map((cat) => {
+            {categoriesData.map((cat, idx) => {
               const isSelected = selectedCategory === cat.id;
+              // phones: the first four as on the design, the rest only after the visitor presses the button
+              const hiddenOnPhone = !moreCategories && idx >= 4;
               return (
                 <button
                   key={cat.id}
@@ -1324,7 +1346,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                     setSelectedCategory(cat.id);
                     setSelectedSubPart('Все');
                   }}
-                  className={`px-4 py-2.5 rounded-2xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shrink-0 ${
+                  className={`${hiddenOnPhone ? 'max-md:hidden' : ''} px-4 py-2.5 rounded-2xl transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 shrink-0 ${
                     isSelected
                       ? 'bg-red-600 text-white shadow-lg shadow-red-950/60 ring-1 ring-amber-400'
                       : 'bg-neutral-900/90 text-neutral-300 hover:text-white hover:bg-neutral-800 border border-neutral-800'
@@ -1335,6 +1357,16 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setMoreCategories((v) => !v)}
+              aria-expanded={moreCategories}
+              className="md:hidden px-4 py-2.5 rounded-2xl border border-dashed border-neutral-600 text-neutral-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>{moreCategories ? 'Свернуть категории' : 'Ещё категории'}</span>
+              {!moreCategories && categoriesData.findIndex((c) => c.id === selectedCategory) >= 4 && <span className="text-amber-400 truncate">{categoriesData.find((c) => c.id === selectedCategory)?.labelRu || selectedCategory}</span>}
+              <ChevronDown size={14} className={moreCategories ? 'rotate-180' : ''} />
+            </button>
           </div>
 
           {/* Sub-parts strip when a category is selected */}
