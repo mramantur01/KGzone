@@ -337,8 +337,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
           photos={(conditionOf as any).photos || []}
           onClose={() => setConditionOf(null)}
           onSave={async (condition) => {
-            await editMyListing('cars', conditionOf.id, { condition: condition ?? null } as any);
-            flash('Состояние сохранено. Объявление проверит модератор.');
+            const saved = await editMyListing('cars', conditionOf.id, { condition: condition ?? null });
+            flash(saved.needsReview ? 'Состояние сохранено. Объявление проверит модератор.' : 'Состояние сохранено.');
             await load();
           }}
         />

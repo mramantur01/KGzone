@@ -2123,13 +2123,14 @@ const pick = (v: unknown, list: string[], fallback: string) => (list.includes(v 
 const CAR_PARTS = ['bumperF', 'hood', 'windshield', 'roof', 'rearGlass', 'trunk', 'bumperR', 'fenderFL', 'doorFL', 'doorRL', 'fenderRL', 'fenderFR', 'doorFR', 'doorRR', 'fenderRR'];
 const DAMAGE_KINDS = ['scratch', 'dent', 'paint', 'swap', 'rust'];
 
-function sanitizeCondition(v: any) {
+function sanitizeCondition(v: any, photos: string[]) {
   if (!v || typeof v !== 'object') return undefined;
   const parts: Record<string, any> = {};
   for (const key of CAR_PARTS) {
     const d = v.parts?.[key];
     if (!d || !DAMAGE_KINDS.includes(d.kind)) continue;
-    const onPhoto = imageUrl(d.pin?.photo);
+    // a mark on a photo the seller has since removed goes away with the photo
+    const onPhoto = photos.includes(d.pin?.photo) ? d.pin.photo : '';
     parts[key] = {
       kind: d.kind,
       photo: imageUrl(d.photo) || undefined,
@@ -2187,7 +2188,7 @@ function sanitizeCar(body: any) {
     features: (Array.isArray(body.features) ? body.features : []).map((f: unknown) => str(f, 60)).filter(Boolean).slice(0, 30),
     image: photos[0] || '',
     photos,
-    condition: sanitizeCondition(body.condition),
+    condition: sanitizeCondition(body.condition, photos),
   };
 }
 

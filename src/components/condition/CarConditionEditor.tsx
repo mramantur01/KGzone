@@ -46,6 +46,8 @@ export const CarConditionEditor: React.FC<Props> = ({ value, brand, photos, onCl
     if (!kind) closeSheet();
   };
   const closeSheet = () => { setPart(null); setPinOn(null); setPicking(false); setSource(null); };
+  // «Назад» on a phone closes the open part first, so the marks already made are not lost
+  useBackClose(Boolean(part), closeSheet);
 
   const pickFile = (to: 'part' | 'sheet', from: 'camera' | 'gallery') => {
     target.current = to;
