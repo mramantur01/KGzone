@@ -36,6 +36,7 @@ import { partHaystack, smartMatch } from '../../utils/smartSearch';
 import { partSide, partAxle, SIDE_LABEL, AXLE_LABEL, brandInfo, usePartNotes, type Side, type Axle } from '../../utils/partExtras';
 import { addToCart, openCart, useCart, guestToSignUp } from '../../utils/cart';
 import { brandPath, brandModelPath, categoryPath, partPath, setPath, setTitle, slugify, type Route } from '../../seo/routes';
+import { MachineryTiles } from './Machinery';
 import { togglePartFavorite, usePartFavorites } from '../../utils/partFavorites';
 import { AutoPartItem, BuyerOrder, Currency, Language } from '../../types/car';
 import { KochkorMuyuzIcon, TundukIcon } from '../ornaments/KyrgyzOrnaments';
@@ -961,6 +962,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             </button>
           </div>
         </div>
+
+        <MachineryTiles />
 
         {/* 1. DYNAMIC BANNER SLIDER (Promo banners) */}
         <PartsSliderBanner

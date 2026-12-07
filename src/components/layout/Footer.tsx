@@ -105,6 +105,12 @@ export const Footer: React.FC<FooterProps> = ({
                 </li>
               )}
               <li>
+                <a href="/spectehnika" className="hover:text-white transition-colors">Спецтехника</a>
+              </li>
+              <li>
+                <a href="/selhoztehnika" className="hover:text-white transition-colors">Сельхозтехника</a>
+              </li>
+              <li>
                 <button onClick={onOpenCarCheck} className="hover:text-white transition-colors cursor-pointer text-left flex items-center gap-1.5">
                   <ShieldCheck size={13} className="text-emerald-500" />
                   <span>Как проверить авто перед покупкой</span>

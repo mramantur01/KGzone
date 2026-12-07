@@ -4929,6 +4929,11 @@ async function seoPageFor(pathname: string): Promise<SeoPage | null> {
     const [title, description, h1] = STATIC[p];
     return { title, description, path: p, body: `${crumbsHtml([['KGzone', '/'], [h1, p]])}<h1>${esc(h1)}</h1><p>${esc(description)}</p>`, structured: [breadcrumbs([['KGzone', '/'], [h1, p]])] };
   }
+  // Sections still being built: a real title, but kept out of search engines until they have content
+  if (p === '/spectehnika' || p === '/selhoztehnika') {
+    const name = p === '/spectehnika' ? 'Спецтехника' : 'Сельхозтехника';
+    return { title: `${name} — раздел в разработке | KGzone`, description: `Раздел «${name}» на KGzone пока в разработке.`, path: p, body: `<h1>${name}</h1><p>Раздел в разработке.</p>`, structured: [], noindex: true };
+  }
   if (p === '/prodavcam') {
     return {
       title: 'Продавать запчасти на KGzone — бесплатно, без комиссии | KGzone',
@@ -4984,7 +4989,7 @@ app.get('/sitemap.xml', asyncRoute(async (_req: Request, res: Response) => {
 }));
 
 // Page requests (not files, not API): send prepared HTML when we have it
-app.get(/^\/(zapchasti|zapchast|avto|sto|faq|akcii|otzyvy|novosti|kabinet|pravila|konfidencialnost|magazin|prodavcam|zayavka|rynki|reklama)(\/.*)?$/, (req: Request, res: Response, next: () => void) => {
+app.get(/^\/(zapchasti|zapchast|avto|sto|faq|akcii|otzyvy|novosti|kabinet|pravila|konfidencialnost|magazin|prodavcam|zayavka|rynki|reklama|spectehnika|selhoztehnika)(\/.*)?$/, (req: Request, res: Response, next: () => void) => {
   if (!isProd) return next();
   seoPageFor(req.path)
     .then((page) => {

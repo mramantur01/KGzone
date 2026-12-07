@@ -54,6 +54,8 @@ const TAB_TITLES: Record<string, string> = {
   sellers: 'Продавать запчасти на KGzone — бесплатно',
   markets: 'Рынки и продавцы запчастей',
   advertise: 'Реклама на KGzone',
+  special: 'Спецтехника — раздел в разработке',
+  farm: 'Сельхозтехника — раздел в разработке',
   request: 'Заявка на запчасть — предложения продавцов',
   cars: 'KGzone — Автомобильный портал Кыргызстана | Автобазар КР',
   parts: 'Автозапчасти в Кыргызстане — новые, б/у и контрактные',
@@ -71,6 +73,7 @@ import { CartAutomation } from './components/cart/CartAutomation';
 import { InstallAppPrompt } from './components/common/InstallAppButton';
 import { StartChoice } from './components/common/StartChoice';
 import { AppRefresh } from './components/common/AppRefresh';
+import { MachineryPage } from './components/sections/Machinery';
 
 // Sections and dialogs that are not needed for the first screen load on demand (smaller first download)
 const CarCheckModal = lazy(() => import('./components/modals/CarCheckModal').then((m) => ({ default: m.CarCheckModal })));
@@ -209,6 +212,11 @@ export default function App() {
     };
     window.addEventListener('kgz:open-shop', onOpen);
     return () => window.removeEventListener('kgz:open-shop', onOpen);
+  }, []);
+  React.useEffect(() => {
+    const onTab = (e: Event) => setActiveTab((e as CustomEvent<{ tab: string }>).detail.tab);
+    window.addEventListener('kgz:open-tab', onTab);
+    return () => window.removeEventListener('kgz:open-tab', onTab);
   }, []);
   // "Панель управления" opens the moderation section of the real cabinet
   const [cabinetOpenSection, setCabinetOpenSection] = useState<{ section: 'moderation'; at: number } | undefined>();
@@ -851,6 +859,8 @@ export default function App() {
         {activeTab === 'request' && requestId && <RequestPage requestId={requestId} />}
 
         {activeTab === 'advertise' && <AdvertisePage language={language} />}
+
+        {(activeTab === 'special' || activeTab === 'farm') && <MachineryPage key={activeTab} kind={activeTab} />}
 
         {activeTab === 'markets' && <MarketsPage language={language} onOpenParts={() => { setActiveTab('parts'); window.scrollTo({ top: 0 }); }} />}
 

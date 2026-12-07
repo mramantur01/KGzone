@@ -12,7 +12,7 @@ import { CartButton } from '../cart/CartDrawer';
 import { 
   Heart, Plus, Search, Bell, ShieldCheck, User, Menu, X, Wrench, 
   Calculator, MessageSquare, Newspaper, Tag, HelpCircle, Sun, Moon,
-  Phone, MessageCircle, Shield, Cog
+  Phone, MessageCircle, Shield, Cog, Truck, Tractor
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -476,6 +476,38 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Tag size={15} />
               <span>Акции и скидки</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('special');
+                setMobileMenuOpen(false);
+              }}
+              className={`p-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2 transition-colors ${
+                activeTab === 'special' ? 'bg-[#C8102E] text-white' : 'bg-neutral-900 hover:bg-neutral-850 text-white border border-neutral-800'
+              }`}
+            >
+              <Truck size={15} className="shrink-0" />
+              <span className="min-w-0">
+                <span className="block break-words">Спецтехника</span>
+                <span className="block text-[10px] font-semibold text-amber-400">В разработке</span>
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('farm');
+                setMobileMenuOpen(false);
+              }}
+              className={`p-2.5 rounded-xl text-left text-xs font-bold flex items-center gap-2 transition-colors ${
+                activeTab === 'farm' ? 'bg-[#C8102E] text-white' : 'bg-neutral-900 hover:bg-neutral-850 text-white border border-neutral-800'
+              }`}
+            >
+              <Tractor size={15} className="shrink-0" />
+              <span className="min-w-0">
+                <span className="block break-words">Сельхозтехника</span>
+                <span className="block text-[10px] font-semibold text-amber-400">В разработке</span>
+              </span>
             </button>
 
             <button

@@ -55,6 +55,8 @@ export const TAB_PATHS: Record<string, string> = {
   sellers: '/prodavcam',
   markets: '/rynki',
   advertise: '/reklama',
+  special: '/spectehnika',
+  farm: '/selhoztehnika',
 };
 
 export interface Route {
@@ -91,6 +93,9 @@ export const shopPath = (sellerId: string) => `/magazin/${encodeURIComponent(sel
 
 /** Opens a seller's shop page from anywhere (part pages, cabinet) */
 export const openShop = (sellerId: string) => window.dispatchEvent(new CustomEvent('kgz:open-shop', { detail: { sellerId } }));
+
+/** Opens another section of the site from anywhere */
+export const openTab = (tab: string) => window.dispatchEvent(new CustomEvent('kgz:open-tab', { detail: { tab } }));
 
 /** Changes the address bar without reloading; skips identical paths */
 export function setPath(path: string, replace = false) {
