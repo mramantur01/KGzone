@@ -113,7 +113,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
   const [shared, setShared] = useState(false);
   // «Поделиться»: the phone's own list (WhatsApp, Telegram…) with a link to this very part
   const sharePart = async () => {
-    const url = location.origin + partPath(part);
+    const url = `${location.origin}${partPath(part)}?s=sh`;
     const place = [part.market, part.containerInfo || part.storeLocation].filter(Boolean).join(', ');
     const text = `${partTitle(part, language)}\n${money(part.priceKgs, currency)}${place ? `\n${place}` : ''}`;
     try {

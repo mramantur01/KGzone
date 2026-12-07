@@ -5090,5 +5090,20 @@
  "📷 Снять на камеру": "📷 Take with camera",
  "Указывается номер вашего аккаунта.": "Your account phone number is used.",
  "Можно указать только свой номер телефона.": "You can only enter your own phone number.",
- "Можно держать на сайте не больше {} машин одновременно. Отметьте проданные как «Продано» или снимите ненужные.": "You can keep at most {} cars on the site at once. Mark sold ones as «Sold» or take down the ones you no longer need."
+ "Можно держать на сайте не больше {} машин одновременно. Отметьте проданные как «Продано» или снимите ненужные.": "You can keep at most {} cars on the site at once. Mark sold ones as «Sold» or take down the ones you no longer need.",
+ "Листовка (QR)": "Flyer (QR)",
+ "Наклейка на контейнере": "Container sticker",
+ "Кнопка «Поделиться»": "«Share» button",
+ "Страница для продавцов": "Page for sellers",
+ "Google и Яндекс": "Google and Yandex",
+ "Прямой заход (адрес, значок, часто WhatsApp)": "Direct visit (address, icon, often WhatsApp)",
+ "Другие сайты": "Other sites",
+ "Откуда приходят посетители (за 2 недели)": "Where visitors come from (2 weeks)",
+ "Продавцам": "For sellers",
+ "Добавляете за продавца? Впишите его номер: если он зарегистрирован, деталь появится в его кабинете.": "Adding for a seller? Enter their number: if they are registered, the part appears in their account.",
+ "Убрать выбранные объявления ({}) в «Архив»? Оттуда их можно вернуть.": "Move the selected listings ({}) to «Archive»? You can bring them back from there.",
+ "Перенесено в «Архив»": "Moved to «Archive»",
+ "Объявление висит больше месяца. Уже продано?": "This listing is over a month old. Is it sold already?",
+ "Убрать объявление в «Архив»? Оттуда его можно вернуть.": "Move this listing to «Archive»? You can bring it back from there.",
+ "Удалить {} товар(ов)? Они уйдут в «Архив», а те, что уже в архиве, удалятся навсегда.": "Delete {} item(s)? They move to «Archive»; those already archived are deleted for good."
 }

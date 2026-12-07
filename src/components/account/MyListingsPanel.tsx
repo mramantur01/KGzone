@@ -468,7 +468,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
               {inSoldOrOff && <button type="button" onClick={() => bulk('Возвращено в продажу', (r) => setMyListingStatus(r.kind, r.item.id, 'active'))} className={linkCls}>Вернуть в продажу</button>}
               {bucket === 'active' && <button type="button" onClick={() => bulk('Поднято', (r) => raiseMyListing(r.kind, r.item.id))} className={linkCls}>Поднять</button>}
               <button type="button" onClick={bulkPrice} className={linkCls}>Изменить цену на %</button>
-              <button type="button" onClick={() => { if (confirm(`Удалить выбранные объявления (${selCount}) навсегда?`)) bulk('Удалено', (r) => deleteMyListing(r.kind, r.item.id)); }} className="text-red-600 hover:underline cursor-pointer">Удалить</button>
+              <button type="button" onClick={() => { if (confirm(bucket === 'archive' ? `Удалить выбранные объявления (${selCount}) навсегда?` : `Убрать выбранные объявления (${selCount}) в «Архив»? Оттуда их можно вернуть.`)) bulk(bucket === 'archive' ? 'Удалено' : 'Перенесено в «Архив»',(r) => deleteMyListing(r.kind, r.item.id)); }} className="text-red-600 hover:underline cursor-pointer">Удалить</button>
               <button type="button" onClick={() => setSelected(new Set())} className="text-slate-500 hover:underline cursor-pointer ml-auto">Снять выбор</button>
             </>
           )}
@@ -549,7 +549,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                       {b === 'rejected' && <div className="text-xs text-red-600">Отклонено: {item.moderation?.reason || 'не соответствует правилам'}</div>}
                       {(item as any).soldAsk && !inSoldOrOff && (
                         <div className="mt-1.5 p-2.5 rounded-lg bg-amber-50 border-2 border-amber-300 text-amber-950">
-                          <div className="text-sm font-bold">Покупатель говорит, что это уже продано. Это так?</div>
+                          <div className="text-sm font-bold">{(item as any).soldAskAuto ? 'Объявление висит больше месяца. Уже продано?' : 'Покупатель говорит, что это уже продано. Это так?'}</div>
                           <div className="mt-2 flex flex-wrap gap-2">
                             <button type="button" disabled={isBusy} onClick={() => act(r, () => answerSoldAsk(kind, item.id, true), 'Отмечено как проданное')} className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer disabled:opacity-60">Да, продано</button>
                             <button type="button" disabled={isBusy} onClick={() => act(r, () => answerSoldAsk(kind, item.id, false), 'Спасибо! Объявление остаётся в продаже.')} className="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-black cursor-pointer disabled:opacity-60">Нет, в наличии</button>
@@ -643,7 +643,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                           {!inSoldOrOff && b !== 'rejected' && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'sold'), 'Отмечено как проданное'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Продано</button>}
                           {!inSoldOrOff && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'inactive'), 'Снято с продажи'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Снять с продажи</button>}
                           {inSoldOrOff && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'active'), 'Снова в продаже'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Вернуть в продажу</button>}
-                          <button type="button" onClick={() => { setMenuFor(null); if (confirm('Удалить объявление навсегда?')) act(r, () => deleteMyListing(kind, item.id), 'Объявление удалено'); }} className="w-full text-left px-3 py-2 hover:bg-red-50 text-red-600 cursor-pointer border-t border-slate-100">Удалить</button>
+                          <button type="button" onClick={() => { setMenuFor(null); if (confirm(b === 'archive' ? 'Удалить объявление навсегда?' : 'Убрать объявление в «Архив»? Оттуда его можно вернуть.')) act(r, () => deleteMyListing(kind, item.id), b === 'archive' ? 'Объявление удалено' : 'Перенесено в «Архив»'); }} className="w-full text-left px-3 py-2 hover:bg-red-50 text-red-600 cursor-pointer border-t border-slate-100">{b === 'archive' ? 'Удалить навсегда' : 'Удалить'}</button>
                         </div>
                       )}
                     </div>

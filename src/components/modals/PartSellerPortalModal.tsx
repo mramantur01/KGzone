@@ -776,11 +776,12 @@ const PartSellerPortalWindow: React.FC<PartSellerPortalModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-neutral-300 font-semibold mb-1">{isKg ? 'Телефон *' : 'Телефон *'}</label>
-                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+996 700 123 456" maxLength={30} className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-700 rounded-xl text-white font-mono" />
+                    <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} readOnly={!account?.isOwner} placeholder="+996 700 123 456" maxLength={30} className={`w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-700 rounded-xl text-white font-mono ${account?.isOwner ? '' : 'opacity-70'}`} />
+                    {account?.isOwner && <p className="mt-1 text-[11px] text-neutral-400">Добавляете за продавца? Впишите его номер: если он зарегистрирован, деталь появится в его кабинете.</p>}
                   </div>
                   <div>
                     <label className="block text-neutral-300 font-semibold mb-1">WhatsApp</label>
-                    <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder={isKg ? 'Телефон менен бирдей болсо бош калтырыңыз' : 'Если совпадает с телефоном — оставьте пустым'} maxLength={30} className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-700 rounded-xl text-white font-mono" />
+                    <input type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} readOnly={!account?.isOwner} placeholder={isKg ? 'Телефон менен бирдей болсо бош калтырыңыз' : 'Если совпадает с телефоном — оставьте пустым'} maxLength={30} className="w-full px-3.5 py-2.5 bg-neutral-950 border border-neutral-700 rounded-xl text-white font-mono" />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-neutral-300 font-semibold mb-1">{isKg ? 'Дарек / рынок, катар, контейнер' : 'Адрес или рынок, ряд, контейнер'}</label>

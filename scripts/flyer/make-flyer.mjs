@@ -4,7 +4,7 @@ import fs from 'fs';
 import QRCode from 'qrcode';
 
 const site = (process.argv[2] || 'https://kgzone.kg').replace(/\/$/, '');
-const target = `${site}/`;
+const target = `${site}/?s=list`; // the mark lets the statistics count visitors from the flyer
 const qr = await QRCode.toString(target, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0f172a', light: '#ffffff' } });
 const host = site.replace(/^https?:\/\//, '');
 

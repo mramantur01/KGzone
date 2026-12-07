@@ -7,7 +7,14 @@ interface Stats {
   series: Record<'visits' | 'searches' | 'registrations' | 'parts' | 'cars' | 'chats', number[]>;
   totals: { users: number; sellers: number; activeSellers: number; liveParts: number; liveCars: number; pending: number; chats: number };
   topMisses: { q: string; count: number }[];
+  sources?: { id: string; count: number }[];
 }
+
+const SOURCE_NAMES: Record<string, string> = {
+  flyer: 'Листовка (QR)', sticker: 'Наклейка на контейнере', share: 'Кнопка «Поделиться»', sellers: 'Страница для продавцов',
+  search: 'Google и Яндекс', whatsapp: 'WhatsApp', telegram: 'Telegram', instagram: 'Instagram', facebook: 'Facebook',
+  direct: 'Прямой заход (адрес, значок, часто WhatsApp)', other: 'Другие сайты',
+};
 
 const SERIES: { key: keyof Stats['series']; label: string; color: string }[] = [
   { key: 'visits', label: 'Посетители', color: 'bg-sky-500' },
@@ -83,6 +90,14 @@ export const SiteStatsCard: React.FC = () => {
               </div>
             ))}
           </div>
+          {stats.sources && stats.sources.length > 0 && (
+            <div>
+              <div className="text-xs font-bold text-slate-700 mb-1">Откуда приходят посетители (за 2 недели)</div>
+              <ul className="text-xs text-slate-600 space-y-0.5">
+                {stats.sources.map((x) => <li key={x.id} className="flex justify-between gap-2"><span>{SOURCE_NAMES[x.id] || x.id}</span><b>{x.count}</b></li>)}
+              </ul>
+            </div>
+          )}
           {stats.topMisses.length > 0 && (
             <div>
               <div className="text-xs font-bold text-slate-700 mb-1">Чаще всего ищут, но не находят</div>

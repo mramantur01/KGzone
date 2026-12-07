@@ -43,7 +43,7 @@ async function drawSticker(url: string, name: string, place: string): Promise<st
   line('Наведите камеру телефона на код', 1340, 46, '#C8102E');
   line(name, 1465, 62, '#111111');
   if (place) line(place, 1540, 44, '#444444', 400);
-  line(url.replace(/^https?:\/\//, ''), 1640, 30, '#666666', 400);
+  line(url.replace(/^https?:\/\//, '').replace(/\?.*$/, ''), 1640, 30, '#666666', 400);
   return sheet.toDataURL('image/png');
 }
 
@@ -52,7 +52,7 @@ export const ShopStickerModal: React.FC<Props> = ({ sellerId, name, place, onClo
   const [error, setError] = useState(false);
   useBackClose(true, onClose);
   useEffect(() => {
-    drawSticker(siteBase() + shopPath(sellerId), name, place).then(setImage).catch(() => setError(true));
+    drawSticker(`${siteBase()}${shopPath(sellerId)}?s=qr`, name, place).then(setImage).catch(() => setError(true));
   }, [sellerId, name, place]);
 
   const print = () => {

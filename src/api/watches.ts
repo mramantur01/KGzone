@@ -29,6 +29,22 @@ export function reportSearchMiss(q: string, brand = '', model = '') {
 
 // Anonymous daily counters for the owner's statistics: one visit per browser per day, searches by phrase
 const pulsed = new Set<string>();
+// Read once when the site opens: later page changes drop the address mark
+const landingSource = (() => {
+  try {
+    const mark = new URLSearchParams(location.search).get('s') || '';
+    const marks: Record<string, string> = { list: 'flyer', qr: 'sticker', sh: 'share', prod: 'sellers' };
+    if (marks[mark]) return marks[mark];
+    const host = document.referrer ? new URL(document.referrer).hostname : '';
+    if (!host || host === location.hostname) return 'direct';
+    if (/google|yandex|bing|duckduckgo/.test(host)) return 'search';
+    if (/whatsapp|wa\.me/.test(host)) return 'whatsapp';
+    if (/telegram|(^|\.)t\.me$/.test(host)) return 'telegram';
+    if (/instagram/.test(host)) return 'instagram';
+    if (/facebook|(^|\.)fb\./.test(host)) return 'facebook';
+    return 'other';
+  } catch { return 'direct'; }
+})();
 export function pulse(type: 'visit' | 'search', q = '') {
   if (type === 'visit') {
     const today = new Date().toISOString().slice(0, 10);
@@ -38,5 +54,5 @@ export function pulse(type: 'visit' | 'search', q = '') {
     if (key.length < 3 || pulsed.has(key)) return;
     pulsed.add(key);
   }
-  fetch('/api/pulse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type }), keepalive: true }).catch(() => undefined);
+  fetch('/api/pulse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(type === 'visit' ? { type, source: landingSource } : { type }), keepalive: true }).catch(() => undefined);
 }

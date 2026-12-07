@@ -86,7 +86,7 @@ export const CompanyCatalog: React.FC<{ info: CompanyInfo }> = ({ info }) => {
     const ids = [...selected];
     if (!ids.length || !bulkAction) return;
     const v = Number(bulkValue.replace(',', '.'));
-    if (bulkAction === 'delete' && !confirm(`Удалить ${ids.length} товар(ов) навсегда?`)) return;
+    if (bulkAction === 'delete' && !confirm(`Удалить ${ids.length} товар(ов)? Они уйдут в «Архив», а те, что уже в архиве, удалятся навсегда.`)) return;
     const extra: Record<string, unknown> =
       bulkAction === 'pricePercent' ? { value: v, mode: 'percent' }
       : bulkAction === 'priceFixed' ? { value: v }

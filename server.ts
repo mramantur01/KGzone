@@ -1415,7 +1415,7 @@ async function sweepSales(parts: any[]) {
     if (!c.ownerId || !isLive(c) || c.soldAsk) continue;
     const last = Date.parse(c.confirmedAt || c.raisedAt || c.updatedAt || c.createdAt || '') || now;
     if (now - last < CAR_CHECK_DAYS * 86_400_000) continue;
-    await updateRecord('cars', c.id, { soldAsk: new Date().toISOString() });
+    await updateRecord('cars', c.id, { soldAsk: new Date().toISOString(), soldAskAuto: true });
     asked.set(c.ownerId, [...(asked.get(c.ownerId) || []), [c.brand, c.model, c.year].filter(Boolean).join(' ') || 'Автомобиль']);
   }
   for (const [ownerId, names] of archived) {
@@ -1879,6 +1879,15 @@ const partProblem = (p: ReturnType<typeof sanitizePart>) => {
   return null;
 };
 
+// Only the site owner may put someone else's phone into a listing; everybody else uses their own (or the shop's contact number)
+const ownPhones = (u: UserRecord) => [u.phone, u.company?.contactPhone].filter(Boolean).map((p) => normalizePhone(String(p)));
+const isOwnPhone = (u: UserRecord, phone: string) => ownPhones(u).includes(normalizePhone(phone));
+/** The registered user with this phone number (the owner posts listings for sellers by their number) */
+const userByPhone = async (phone: string) => {
+  const wanted = normalizePhone(phone);
+  return wanted ? (await listRecords<UserRecord>('users')).find((u) => !u.blocked && normalizePhone(String(u.phone)) === wanted) : undefined;
+};
+
 // Public: approved parts only, without moderation details
 // The company INN is never sent to visitors (only the owner and the shop itself see it)
 const publicPart = ({ moderation, ownerId, viewsByDay, contactsByDay, contactChannels, reservedUntil, noStockReports, favBy, inn, ...part }: any, verified?: Set<string>, ratings?: Map<string, { sum: number; count: number }>, seen?: Map<string, string>, companies?: Set<string>) => {
@@ -1947,6 +1956,16 @@ app.post('/api/parts', requireUser, asyncRoute(async (req: Request, res: Respons
     || (part.stockCount < 1 ? 'Укажите количество в наличии: товары под заказ на сайте не публикуются' : null);
   if (problem) return res.status(400).json({ success: false, error: problem });
 
+  // The owner can add a part for a seller: by that seller's number it goes to their cabinet
+  let target = owner;
+  if (owner.isOwner) {
+    const other = await userByPhone(part.sellerPhone);
+    if (other && other.id !== owner.id) { target = other; part.sellerType = other.accountType === 'legal' ? 'legal' : 'individual'; }
+  } else {
+    if (!isOwnPhone(owner, part.sellerPhone)) part.sellerPhone = `+${owner.phone}`;
+    if (part.sellerWhatsapp && !isOwnPhone(owner, part.sellerWhatsapp)) part.sellerWhatsapp = undefined;
+  }
+
   // Analogues: numbers other sellers already gave for this OEM are added by the site (the seller can remove them)
   if (part.partNumber && normOem(part.partNumber).length >= 4) {
     const mine = normOem(part.partNumber);
@@ -1963,24 +1982,25 @@ app.post('/api/parts', requireUser, asyncRoute(async (req: Request, res: Respons
 
   // The same part (same OEM, name and condition) already listed by this seller: update it instead
   const twin = part.partNumber && normOem(part.partNumber).length >= 4
-    ? (await listRecords<any>('parts')).find((x) => x.ownerId === owner.id && (x.listingStatus ?? 'active') === 'active' && dupKey(x) === dupKey({ ...part, ownerId: owner.id }))
+    ? (await listRecords<any>('parts')).find((x) => x.ownerId === target.id && (x.listingStatus ?? 'active') === 'active' && dupKey(x) === dupKey({ ...part, ownerId: target.id }))
     : null;
   if (twin) return res.status(409).json({ success: false, duplicateOf: twin.id, error: `У вас уже есть такое объявление: «${twin.title}». Измените в нём количество и цену в «Мои объявления» — второе такое же не нужно.` });
 
   // Basic flood protection: at most 60 new parts an hour per seller
-  if (tooMany(`newpart:${owner.id}`, 60, 60 * 60_000)) {
+  if (!owner.isOwner && tooMany(`newpart:${owner.id}`, 60, 60 * 60_000)) {
     return res.status(429).json({ success: false, error: 'Слишком много новых объявлений. Попробуйте через час.' });
   }
 
   const record = {
     id: `part-${randomUUID()}`,
     ...part,
-    ownerId: owner.id,
+    ownerId: target.id,
     createdAt: new Date().toISOString(),
     moderation: autoPublished(),
   };
   await insertRecord('parts', record);
   await notifyWatchers([record]);
+  if (target.id !== owner.id) await notifyUser(target.id, `📦 Мы добавили для вас деталь «${record.title}» — ${record.priceKgs} сом.\nПроверить или изменить: ${SITE_URL}/kabinet`);
   await notifyAdmin(
     `📦 Новая запчасть опубликована\n${record.title}\nOEM ${record.partNumber} · ${record.priceKgs} сом\n` +
       `Продавец: ${record.storeName || record.companyName || '—'}, ${record.sellerPhone}\n` +
@@ -2953,7 +2973,14 @@ app.patch('/api/my/:kind/:id', requireUser, asyncRoute(async (req: Request, res:
   const clean: any = kind === 'parts' ? sanitizePart(merged) : sanitizeCar(merged);
   // A new price in som (without dollars) means the seller now sets the price in som
   if (kind === 'parts' && req.body && 'priceKgs' in req.body && !('priceInUsd' in req.body)) clean.priceInUsd = undefined;
-  const problem = kind === 'parts' ? partProblem(clean) : carProblem(clean);
+  const user: UserRecord = (req as any).user;
+  if (!user.isOwner) {
+    for (const k of ['sellerPhone', 'sellerWhatsapp']) if (req.body && k in req.body && clean[k] && !isOwnPhone(user, clean[k])) clean[k] = (item as any)[k];
+  }
+  // Drafts made in Telegram may have no OEM number or car make yet: that must not block a price change
+  const problem = kind === 'parts'
+    ? partProblem((item as any).source === 'telegram' ? { ...clean, partNumber: clean.partNumber || '-', brand: clean.brand || '-' } : clean)
+    : carProblem(clean);
   if (problem) return res.status(400).json({ success: false, error: problem });
   const quickFields = kind === 'parts' ? ['priceKgs', 'priceInUsd', 'stockCount', 'inStock', 'stockStatus'] : ['priceUsd'];
   // Compare what the seller actually sent (re-sanitizing fills defaults that would look like changes)
@@ -3031,7 +3058,7 @@ app.post('/api/my/:kind/:id/status', requireUser, asyncRoute(async (req: Request
   if (!own) return;
   const status = ['active', 'inactive', 'sold'].includes(req.body?.status) ? req.body.status : null;
   if (!status) return res.status(400).json({ success: false, error: 'Неверный статус' });
-  const updated = await updateRecord(own.kind, own.item.id, { listingStatus: status, statusChangedAt: new Date().toISOString(), archivedAt: undefined, ...(status === 'active' ? {} : { soldAsk: undefined }) });
+  const updated = await updateRecord(own.kind, own.item.id, { listingStatus: status, statusChangedAt: new Date().toISOString(), archivedAt: undefined, deletedAt: undefined,...(status === 'active' ? {} : { soldAsk: undefined }) });
   if (status === 'sold') await closeSoldReports(own.item.id, 'resolved');
   res.json({ success: true, item: updated });
 }));
@@ -3054,9 +3081,20 @@ app.post('/api/my/:kind/:id/raise', requireUser, asyncRoute(async (req: Request,
 app.delete('/api/my/:kind/:id', requireUser, asyncRoute(async (req: Request, res: Response) => {
   const own = await ownListing(req, res);
   if (!own) return;
+  // «Удалить» first only moves to «Архив» (it can be brought back); deleting from the archive removes it for good
+  if (!(own.item as any).archivedAt) {
+    await updateRecord(own.kind, own.item.id, archivePatch(own.item));
+    return res.json({ success: true, archived: true });
+  }
   await deleteRecord(own.kind, own.item.id);
   res.json({ success: true });
 }));
+
+/** A deleted-by-the-seller listing: hidden everywhere, kept in their «Архив» */
+function archivePatch(item: any) {
+  const now = new Date().toISOString();
+  return { listingStatus: item.listingStatus === 'sold' ? 'sold' : 'inactive', statusChangedAt: now, archivedAt: now, deletedAt: now, soldAsk: undefined };
+}
 
 // «В избранном»: how many signed-in people saved this part (each person counted once)
 app.post('/api/parts/:id/fav', requireUser, asyncRoute(async (req: Request, res: Response) => {
@@ -3446,7 +3484,7 @@ app.get('/api/sellers/:id/past', asyncRoute(async (req: Request, res: Response) 
   const seller = await getRecord<UserRecord>('users', req.params.id);
   if (!seller || seller.blocked) return res.status(404).json({ success: false, error: 'Магазин не найден' });
   const past = (await listRecords<any>('parts'))
-    .filter((p) => p.ownerId === seller.id && p.moderation?.status === 'approved' && Array.isArray(p.images) && p.images.length > 0 && !isPublicPart(p))
+    .filter((p) => p.ownerId === seller.id && !p.deletedAt && p.moderation?.status === 'approved' && Array.isArray(p.images) && p.images.length > 0 && !isPublicPart(p))
     .filter((p) => { const st = p.listingStatus ?? 'active'; return st === 'sold' || st === 'inactive' || Number(p.stockCount) <= 0; })
     .map((p) => {
       const st = p.listingStatus ?? 'active';
@@ -3827,7 +3865,10 @@ app.post('/api/company/parts/bulk', requireCompany(), asyncRoute(async (req: Req
     const p: any = await getRecord('parts', id);
     if (!p) continue;
     const now = new Date().toISOString();
-    if (action === 'delete') { await deleteRecord('parts', id); done++; continue; }
+    if (action === 'delete') {
+      if (p.archivedAt) await deleteRecord('parts', id); else await updateRecord('parts', id, archivePatch(p));
+      done++; continue;
+    }
     let patch: any = {};
     if (action === 'price') {
       // value: percent change when mode=percent, otherwise a new fixed price
@@ -5495,14 +5536,104 @@ async function handleTelegramUpdate(update: any) {
     const u = users.find((x) => x.telegramLinkCode === start[1] && (x.telegramLinkExpires || 0) > Date.now());
     if (!u) return void await tgSend(chatId, 'Ссылка устарела. Откройте Личный кабинет на KGzone и нажмите «Подключить Telegram» ещё раз.');
     await updateRecord<UserRecord>('users', u.id, { telegramChatId: chatId, telegramLinkCode: undefined, telegramLinkExpires: undefined });
-    return void await tgSend(chatId, `Готово, ${u.name}! Сюда будут приходить новые сообщения покупателей, результаты модерации и заявки на запчасти.\nОтключить: команда /stop`);
+    return void await tgSend(chatId, `Готово, ${u.name}! Сюда будут приходить новые сообщения покупателей, результаты модерации и заявки на запчасти.\n\n📷 Деталь можно добавить прямо здесь: пришлите фото с подписью, например «Фара Camry 70 18500».\n\nОтключить: команда /stop`);
   }
   if (text === '/stop') {
     const u = users.find((x) => x.telegramChatId === chatId);
     if (u) await updateRecord<UserRecord>('users', u.id, { telegramChatId: undefined });
     return void await tgSend(chatId, 'Уведомления отключены. Подключить снова можно в Личном кабинете KGzone.');
   }
+  if (msg?.photo && !msg.reply_to_message && (await botAddPart(msg, chatId, users))) return;
   await supportMessage(msg, chatId, text, users);
+}
+
+// ---- «Добавить деталь через Telegram»: a photo with a caption like «Фара Camry 70 18500» becomes a draft ----
+const BOT_BRANDS: [RegExp, string, string?][] = [
+  [/camry|камри/i, 'Toyota', 'Camry'], [/corolla|королл/i, 'Toyota', 'Corolla'], [/prius|приус/i, 'Toyota', 'Prius'],
+  [/rav ?4|рав ?4/i, 'Toyota', 'RAV4'], [/harrier|харриер/i, 'Toyota', 'Harrier'], [/land ?cruiser|крузер|прадо|prado/i, 'Toyota', 'Land Cruiser'],
+  [/toyota|тойот/i, 'Toyota'], [/lexus|лексус/i, 'Lexus'], [/honda|хонда/i, 'Honda'], [/nissan|ниссан/i, 'Nissan'], [/mazda|мазда/i, 'Mazda'],
+  [/mitsubishi|митсубиси/i, 'Mitsubishi'], [/subaru|субару/i, 'Subaru'], [/hyundai|хендай|хюндай/i, 'Hyundai'], [/\bkia\b|киа/i, 'Kia'],
+  [/daewoo|дэу|матиз|нексия/i, 'Daewoo'], [/chevrolet|шевроле/i, 'Chevrolet'], [/mercedes|мерседес|мерс\b/i, 'Mercedes-Benz'],
+  [/\bbmw\b|бмв/i, 'BMW'], [/\baudi\b|ауди/i, 'Audi'], [/volkswagen|фольксваген/i, 'Volkswagen'], [/\bford\b|форд/i, 'Ford'],
+];
+
+function parseBotPart(caption: string) {
+  const phone = caption.match(/(?:\+?996|\b0)[\s-]?\d{3}[\s-]?\d{3}[\s-]?\d{3}\b/)?.[0];
+  const text = (phone ? caption.replace(phone, ' ') : caption).replace(/\s+/g, ' ').trim();
+  const m = text.match(/^(.*?)[\s,;:—-]+(\d{1,3}(?: \d{3})+|\d{2,7})\s*(?:сом(?:ов)?|с)\.?$/i) || text.match(/^(.*?)[\s,;:—-]+(\d{2,7})$/);
+  const title = m?.[1].replace(/[\s,;:—-]+$/, '').trim() || '';
+  const price = Number(m?.[2].replace(/ /g, ''));
+  if (title.length < 3 || !(price >= 10)) return null;
+  const car = BOT_BRANDS.find(([re]) => re.test(title));
+  return {
+    title, price, phone,
+    brand: car?.[1] || '', model: car?.[2] || '',
+    partNumber: title.match(/\b\d{5}-?[0-9A-Z]{5}\b/i)?.[0] || '',
+    used: /(^|\s)(б\/у|бу|контрактн)/i.test(title),
+  };
+}
+
+/** Takes the photo from Telegram and puts it into the site's photo storage */
+async function botPhoto(fileId: string): Promise<string | null> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const file = await tgCall('getFile', { file_id: fileId });
+  if (!token || !file?.result?.file_path || !process.env.BLOB_READ_WRITE_TOKEN) return null;
+  try {
+    const apiBase = (process.env.KGZ_TEST_CODES === '1' && !process.env.VERCEL && process.env.TELEGRAM_API_BASE) || 'https://api.telegram.org';
+    const r = await fetch(`${apiBase}/file/bot${token}/${file.result.file_path}`, { signal: AbortSignal.timeout(8000) });
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (!r.ok || bytes.length > 5_000_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    const blob = await put(`parts/${randomUUID()}.jpg`, bytes, { access: 'public', contentType: 'image/jpeg' });
+    try { await savePhotoHash(blob.url, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch { /* the check is optional */ }
+    return blob.url;
+  } catch (err) {
+    console.warn('[Telegram] photo failed:', err);
+    return null;
+  }
+}
+
+/** true: the message was a new part (or one more photo of it); false: an ordinary message for support */
+async function botAddPart(msg: any, chatId: string, users: UserRecord[]): Promise<boolean> {
+  const user = users.find((u) => u.telegramChatId === chatId && !u.blocked);
+  if (!user) return false;
+  const fileId = msg.photo[msg.photo.length - 1]?.file_id;
+  const caption = str(msg.caption, 300);
+  const albumKey = msg.media_group_id ? `kgzone:tgalbum:${String(msg.media_group_id).slice(0, 40)}` : '';
+  if (!caption) {
+    if (!albumKey) return false;
+    // the other photos of an album come without a caption, sometimes a moment before the first one is saved
+    let id = await kvGet<string>(albumKey);
+    if (!id) { await new Promise((r) => setTimeout(r, 2500)); id = await kvGet<string>(albumKey); }
+    const part = id ? await getRecord<any>('parts', id) : null;
+    if (!part) return false;
+    const url = (part.images?.length || 0) < 8 ? await botPhoto(fileId) : null;
+    if (url) await updateRecord('parts', part.id, { images: [...(part.images || []), url] });
+    return true;
+  }
+  const parsed = parseBotPart(caption);
+  if (!parsed) return false;
+  if (!user.isOwner && tooMany(`tgpart:${user.id}`, 30, 60 * 60_000)) { await tgSend(chatId, 'Слишком много новых деталей. Попробуйте через час.'); return true; }
+  const url = await botPhoto(fileId);
+  if (!url) { await tgSend(chatId, `Не получилось сохранить фото. Добавьте деталь на сайте: ${SITE_URL}/kabinet`); return true; }
+  let target = user;
+  let phone = `+${user.phone}`;
+  if (user.isOwner && parsed.phone) {
+    phone = `+${normalizePhone(parsed.phone)}`;
+    target = (await userByPhone(parsed.phone)) || user;
+  }
+  const now = new Date().toISOString();
+  const part = sanitizePart({
+    title: parsed.title, priceKgs: parsed.price, brand: parsed.brand, model: parsed.model, partNumber: parsed.partNumber,
+    condition: parsed.used ? 'Б/У' : 'Новый', stockCount: 1, images: [url], sellerPhone: phone,
+    storeName: target.company?.name || target.name, storeCity: target.city, sellerType: target.accountType,
+  });
+  // A draft: buyers see it only after the seller presses «Вернуть в продажу»
+  const record = { id: `part-${randomUUID()}`, ...part, ownerId: target.id, createdAt: now, moderation: autoPublished(), listingStatus: 'inactive', statusChangedAt: now, source: 'telegram' };
+  await insertRecord('parts', record);
+  if (albumKey) await kvSet(albumKey, record.id);
+  await tgSend(chatId, `📝 Черновик готов: «${record.title}», ${record.priceKgs} сом${target.id !== user.id ? `\nПродавец: ${target.name}` : ''}\nПокупатели его пока не видят. Проверьте и нажмите «Вернуть в продажу» (вкладка «Снятые»):\n${SITE_URL}/kabinet`);
+  if (target.id !== user.id) await notifyUser(target.id, `📝 Мы добавили для вас черновик «${record.title}». Проверьте и нажмите «Вернуть в продажу»: ${SITE_URL}/kabinet`);
+  return true;
 }
 
 // «Написать нам»: what people write to the bot is passed to the site owner; the owner presses
@@ -5793,7 +5924,9 @@ async function notifyWatchers(parts: any[]) {
 // ---- Site statistics for the owner: daily visits and searches (counters), plus records by creation date ----
 const dayKey = (d = new Date()) => new Date(d.getTime() + 6 * 3600_000).toISOString().slice(0, 10); // Bishkek date (UTC+6)
 const memoryDaily = new Map<string, Record<string, number>>();
-async function bumpDaily(field: 'visits' | 'searches') {
+// Where a visitor came from (only the kind of source, nothing about the person)
+const VISIT_SOURCES = ['flyer', 'sticker', 'share', 'sellers', 'search', 'whatsapp', 'telegram', 'instagram', 'facebook', 'direct', 'other'];
+async function bumpDaily(field: string) {
   const key = `kgzone:daily:${dayKey()}`;
   if (redis) { await redis.pipeline().hincrby(key, field, 1).expire(key, 400 * 86400).exec(); return; }
   const row = memoryDaily.get(key) || {};
@@ -5805,6 +5938,7 @@ app.post('/api/pulse', asyncRoute(async (req: Request, res: Response) => {
   const ip = clientIp(req);
   const limited = type === 'visit' ? tooMany(`pulse:v:${ip}`, 3, 24 * 3600_000) : tooMany(`pulse:s:${ip}`, 60, 3600_000);
   if (!limited) await bumpDaily(type === 'visit' ? 'visits' : 'searches');
+  if (!limited && type === 'visit' && VISIT_SOURCES.includes(req.body?.source)) await bumpDaily(`src_${req.body.source}`);
   res.json({ success: true });
 }));
 // Control panel: what needs attention right now (only the queues this person may handle)
@@ -5854,6 +5988,7 @@ app.get('/api/admin/stats', requirePerm('stats'), asyncRoute(async (_req: Reques
   res.json({
     success: true,
     days,
+    sources: VISIT_SOURCES.map((id) => ({ id, count: counters.reduce((n, c) => n + (Number(c[`src_${id}`]) || 0), 0) })).filter((x) => x.count).sort((a, b) => b.count - a.count),
     series: {
       visits: counters.map((c) => Number(c.visits) || 0),
       searches: counters.map((c) => Number(c.searches) || 0),
