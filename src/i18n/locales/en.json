@@ -5105,5 +5105,13 @@
  "Перенесено в «Архив»": "Moved to «Archive»",
  "Объявление висит больше месяца. Уже продано?": "This listing is over a month old. Is it sold already?",
  "Убрать объявление в «Архив»? Оттуда его можно вернуть.": "Move this listing to «Archive»? You can bring it back from there.",
- "Удалить {} товар(ов)? Они уйдут в «Архив», а те, что уже в архиве, удалятся навсегда.": "Delete {} item(s)? They move to «Archive»; those already archived are deleted for good."
+ "Удалить {} товар(ов)? Они уйдут в «Архив», а те, что уже в архиве, удалятся навсегда.": "Delete {} item(s)? They move to «Archive»; those already archived are deleted for good.",
+ "Картинка для WhatsApp": "Picture for WhatsApp",
+ "Наведите камеру на код": "Point your camera at the code",
+ "и откройте объявление": "and open the listing",
+ "Картинка объявления": "Listing picture",
+ "Не удалось сделать картинку. Попробуйте ещё раз.": "Could not make the picture. Please try again.",
+ "Готовим картинку…": "Preparing the picture…",
+ "Выложите её в статус WhatsApp, в группу или в Instagram.": "Post it to your WhatsApp status, a group or Instagram.",
+ "≈ {} сом": "≈ {} som"
 }

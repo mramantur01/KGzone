@@ -1,4 +1,5 @@
 import { ShopStickerModal } from './ShopStickerModal';
+import { ShareImageModal, type ShareImageData } from '../common/ShareImageModal';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pencil, QrCode, Check, Loader2, Plus, Minus, Camera, Search, MoreHorizontal, Download, SlidersHorizontal, Images, Store } from 'lucide-react';
 import {
@@ -73,6 +74,7 @@ interface Props {
 
 export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, requestsCount = 0, onOpenRequests, onOpenImport }) => {
   const [sticker, setSticker] = useState(false);
+  const [pictureOf, setPictureOf] = useState<ShareImageData | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -323,6 +325,8 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
       <input ref={photoInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => onPhotoFiles(e.target.files)} />
 
       {sticker && user && <ShopStickerModal sellerId={user.id} name={user.company?.name || user.name} place={user.company?.actualAddress || user.city || ''} onClose={() => setSticker(false)} />}
+
+      {pictureOf && <ShareImageModal {...pictureOf} onClose={() => setPictureOf(null)} />}
 
       {/* Heading */}
       <div className="flex items-center justify-between gap-3 px-3 sm:px-5 pt-3 sm:pt-4">
@@ -640,6 +644,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                           {b === 'active' && <button type="button" onClick={() => { setMenuFor(null); act(r, () => raiseMyListing(kind, item.id), 'Объявление поднято в поиске'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Поднять в поиске</button>}
                           <button type="button" onClick={() => { setMenuFor(null); setStatsFor(statsFor === item.id ? null : item.id); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Статистика за 2 недели</button>
                           {url && <a href={url} target="_blank" rel="noopener" className="block px-3 py-2 hover:bg-slate-50">Открыть на сайте</a>}
+                          {url && <button type="button" onClick={() => { setMenuFor(null); setPictureOf({ title: item.title, price: priceText(r), place: isPart(r) ? undefined : (r.item as MyCar).city, photo: isPart(r) ? r.item.images?.[0] : (r.item as any).photos?.[0], path: url }); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Картинка для WhatsApp</button>}
                           {!inSoldOrOff && b !== 'rejected' && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'sold'), 'Отмечено как проданное'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Продано</button>}
                           {!inSoldOrOff && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'inactive'), 'Снято с продажи'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Снять с продажи</button>}
                           {inSoldOrOff && <button type="button" onClick={() => { setMenuFor(null); act(r, () => setMyListingStatus(kind, item.id, 'active'), 'Снова в продаже'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Вернуть в продажу</button>}

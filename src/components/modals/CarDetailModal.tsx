@@ -25,7 +25,10 @@ import {
   Share2,
   Heart,
   Calculator,
+  ImageDown,
 } from 'lucide-react';
+import { ShareImageModal } from '../common/ShareImageModal';
+import { carPath } from '../../seo/routes';
 
 interface CarDetailModalProps {
   car: Car | null;
@@ -51,6 +54,7 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
   const [loanYears, setLoanYears] = useState(3);
   const [copiedLink, setCopiedLink] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [picture, setPicture] = useState(false);
 
   useEffect(() => {
     setPhotoIndex(0);
@@ -135,8 +139,23 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
           </div>
         )}
 
+        {picture && (
+          <ShareImageModal
+            title={car.title}
+            price={`$${formattedPriceUsd}`}
+            place={[`≈ ${formattedPriceSom} сом`, car.city].filter(Boolean).join(' · ')}
+            photo={photos[0]}
+            path={carPath(car)}
+            onClose={() => setPicture(false)}
+          />
+        )}
+
         {/* Тело модалки */}
         <div className="p-4 sm:p-6 max-h-[80vh] overflow-y-auto">
+          <button type="button" onClick={() => setPicture(true)} className="mb-3 w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 hover:border-[#C8102E] text-slate-800 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+            <ImageDown size={15} />
+            <span>Картинка для WhatsApp</span>
+          </button>
           {/* Верхняя строка: Заголовок и Цена */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4 pb-4 border-b border-slate-200">
             <div>

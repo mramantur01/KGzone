@@ -3,7 +3,8 @@ import { DetailAdStrip } from '../ads/AdSpots';
 import { ContactModal } from './ContactModal';
 import { money, moneyOther } from '../../utils/money';
 import { partPath } from '../../seo/routes';
-import { Share2 } from 'lucide-react';
+import { Share2, ImageDown } from 'lucide-react';
+import { ShareImageModal } from '../common/ShareImageModal';
 import { partTitle, partDescription } from '../../utils/partText';
 
 /** 1 просмотр, 2 просмотра, 5 просмотров */
@@ -111,6 +112,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
   const isDemo = isDemoListing(part.id);
   const [showContacts, setShowContacts] = useState(false);
   const [shared, setShared] = useState(false);
+  const [picture, setPicture] = useState(false);
   // «Поделиться»: the phone's own list (WhatsApp, Telegram…) with a link to this very part
   const sharePart = async () => {
     const url = `${location.origin}${partPath(part)}?s=sh`;
@@ -458,6 +460,24 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                   <Share2 size={15} />
                   <span>{shared ? 'Ссылка скопирована' : 'Поделиться'}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPicture(true)}
+                  className="w-full py-2.5 rounded-xl border border-neutral-700 hover:border-amber-400 bg-neutral-800 text-neutral-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ImageDown size={15} />
+                  <span>Картинка для WhatsApp</span>
+                </button>
+                {picture && (
+                  <ShareImageModal
+                    title={part.title}
+                    price={`${part.priceKgs.toLocaleString('ru-RU')} сом`}
+                    place={[part.market, part.containerInfo, part.storeCity].filter(Boolean).join(', ')}
+                    photo={part.images?.[0] || part.image}
+                    path={partPath(part)}
+                    onClose={() => setPicture(false)}
+                  />
+                )}
                 <WhereToGet part={part} isKg={isKg} isDemo={isDemo} phoneRevealed={isPhoneRevealed} onRevealPhone={handleRevealPhone} whatsappUrl={whatsappUrl} onWhatsApp={() => recordContact('part', part.id, 'whatsapp')} onDemo={() => undefined} />
                 {part.sellerId && !isDemo && <ReservePart part={part} isKg={isKg} />}
                 <DetailAdStrip seed={part.id} />
