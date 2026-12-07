@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { ShareImageModal } from '../common/ShareImageModal';
 import { carPath } from '../../seo/routes';
+import { CarConditionView } from '../condition/CarConditionView';
 
 interface CarDetailModalProps {
   car: Car | null;
@@ -308,6 +309,8 @@ export const CarDetailModal: React.FC<CarDetailModalProps> = ({
               )}
             </div>
           </div>
+
+          <CarConditionView key={car.id} condition={car.condition} brand={car.brand} />
 
           {/* Таблица технических характеристик (Как на Drom.ru) */}
           <div className="mb-6">

@@ -13,6 +13,7 @@ import { hhmm, isActiveUntil } from '../../api/market';
 import { SellerStatsCard } from './SellerStatsCard';
 import { partPath, carPath, openShop } from '../../seo/routes';
 import { useAuth } from '../../api/auth';
+import { CarConditionEditor } from '../condition/CarConditionEditor';
 
 // Seller's listings in the style of drom.ru "Мои объявления", built for sellers with
 // hundreds or thousands of parts: search, filters, compact rows, bulk actions, pages.
@@ -89,6 +90,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [priceEdit, setPriceEdit] = useState<{ id: string; value: string } | null>(null);
   const [descEdit, setDescEdit] = useState<{ id: string; value: string } | null>(null);
+  const [conditionOf, setConditionOf] = useState<MyCar | null>(null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false); // phones: filters folded behind a button
@@ -327,6 +329,20 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
       {sticker && user && <ShopStickerModal sellerId={user.id} name={user.company?.name || user.name} place={user.company?.actualAddress || user.city || ''} onClose={() => setSticker(false)} />}
 
       {pictureOf && <ShareImageModal {...pictureOf} onClose={() => setPictureOf(null)} />}
+
+      {conditionOf && (
+        <CarConditionEditor
+          value={(conditionOf as any).condition}
+          brand={conditionOf.brand}
+          photos={(conditionOf as any).photos || []}
+          onClose={() => setConditionOf(null)}
+          onSave={async (condition) => {
+            await editMyListing('cars', conditionOf.id, { condition: condition ?? null } as any);
+            flash('Состояние сохранено. Объявление проверит модератор.');
+            await load();
+          }}
+        />
+      )}
 
       {/* Heading */}
       <div className="flex items-center justify-between gap-3 px-3 sm:px-5 pt-3 sm:pt-4">
@@ -640,6 +656,7 @@ export const MyListingsPanel: React.FC<Props> = ({ onSellPart, onSellCar, reques
                           {isPart(r) && b !== 'sold' && <button type="button" onClick={() => { setMenuFor(null); addPhotos(r); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer flex items-center gap-2"><Camera size={14} />{r.item.images?.length ? `Добавить фото (${r.item.images.length}/8)` : 'Добавить фото'}</button>}
                           {isPart(r) && b === 'active' && !r.item.saleUntil && <button type="button" onClick={() => { setMenuFor(null); makeSale(r); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer flex items-center gap-2 text-red-600 font-bold">% Сделать скидку на несколько дней</button>}
                           {isPart(r) && r.item.saleUntil && <button type="button" onClick={() => { setMenuFor(null); stopSale(r); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer flex items-center gap-2">Отменить скидку</button>}
+                          {!isPart(r) && b !== 'sold' && <button type="button" onClick={() => { setMenuFor(null); setConditionOf(r.item as MyCar); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Состояние кузова</button>}
                           {b !== 'sold' && <button type="button" onClick={() => { setMenuFor(null); setDescEdit({ id: item.id, value: item.description && item.description !== '—' ? item.description : '' }); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Изменить описание</button>}
                           {b === 'active' && <button type="button" onClick={() => { setMenuFor(null); act(r, () => raiseMyListing(kind, item.id), 'Объявление поднято в поиске'); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Поднять в поиске</button>}
                           <button type="button" onClick={() => { setMenuFor(null); setStatsFor(statsFor === item.id ? null : item.id); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 cursor-pointer">Статистика за 2 недели</button>

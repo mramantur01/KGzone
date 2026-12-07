@@ -2119,6 +2119,36 @@ const CAR_DRIVE = ['Передний', 'Полный (4WD)', 'Задний'];
 const CAR_CUSTOMS = ['Растаможен в КР', 'Не растаможен', 'Учет РФ', 'Учет ЕАЭС'];
 const pick = (v: unknown, list: string[], fallback: string) => (list.includes(v as string) ? (v as string) : fallback);
 
+// Body condition as the seller describes it (parts of the scheme in src/components/condition)
+const CAR_PARTS = ['bumperF', 'hood', 'windshield', 'roof', 'rearGlass', 'trunk', 'bumperR', 'fenderFL', 'doorFL', 'doorRL', 'fenderRL', 'fenderFR', 'doorFR', 'doorRR', 'fenderRR'];
+const DAMAGE_KINDS = ['scratch', 'dent', 'paint', 'swap', 'rust'];
+
+function sanitizeCondition(v: any) {
+  if (!v || typeof v !== 'object') return undefined;
+  const parts: Record<string, any> = {};
+  for (const key of CAR_PARTS) {
+    const d = v.parts?.[key];
+    if (!d || !DAMAGE_KINDS.includes(d.kind)) continue;
+    const onPhoto = imageUrl(d.pin?.photo);
+    parts[key] = {
+      kind: d.kind,
+      photo: imageUrl(d.photo) || undefined,
+      pin: onPhoto ? { photo: onPhoto, x: num(d.pin.x, 0, 1), y: num(d.pin.y, 0, 1) } : undefined,
+    };
+  }
+  const check = (x: unknown) => (x === 'ok' || x === 'bad' ? x : undefined);
+  const marked = Object.keys(parts).length > 0;
+  const result = {
+    allIntact: !marked && v.allIntact ? true : undefined,
+    parts: marked ? parts : undefined,
+    frame: check(v.frame),
+    airbags: check(v.airbags),
+    engine: check(v.engine),
+    sheet: imageUrl(v.sheet) || undefined,
+  };
+  return Object.values(result).some(Boolean) ? result : undefined;
+}
+
 function sanitizeCar(body: any) {
   const photos = (Array.isArray(body.photos) ? body.photos : [body.image]).map(imageUrl).filter(Boolean).slice(0, 15);
   const brand = str(body.brand, 60), model = str(body.model, 80);
@@ -2157,6 +2187,7 @@ function sanitizeCar(body: any) {
     features: (Array.isArray(body.features) ? body.features : []).map((f: unknown) => str(f, 60)).filter(Boolean).slice(0, 30),
     image: photos[0] || '',
     photos,
+    condition: sanitizeCondition(body.condition),
   };
 }
 

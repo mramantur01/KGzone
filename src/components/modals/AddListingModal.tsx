@@ -7,6 +7,8 @@ import { KochkorMuyuzIcon } from '../ornaments/KyrgyzOrnaments';
 import { X, Check, Image as ImageIcon, ShieldCheck, Loader2, Clock } from 'lucide-react';
 import { submitCar } from '../../api/cars';
 import { uploadPhoto } from '../../api/upload';
+import { CarConditionEditor } from '../condition/CarConditionEditor';
+import { marksOf } from '../condition/conditionData';
 
 interface AddListingModalProps {
   isOpen: boolean;
@@ -54,6 +56,8 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
   const [plateNumber, setPlateNumber] = useState('');
   const [vin, setVin] = useState('');
   const [description, setDescription] = useState('');
+  const [condition, setCondition] = useState<Car['condition']>(undefined);
+  const [conditionOpen, setConditionOpen] = useState(false);
 
   const [photos, setPhotos] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -73,6 +77,7 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
       setDone(false);
       setPhotos([]);
       setDescription('');
+      setCondition(undefined);
       setPlateNumber('');
       setVin('');
       setPriceUsd('');
@@ -137,6 +142,7 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
         sellerLocation: city,
         description: description.trim(),
         photos,
+        condition,
       });
       setDone(true);
       onSubmitted?.();
@@ -515,6 +521,22 @@ export const AddListingModal: React.FC<AddListingModalProps> = ({
                   />
                   {!currentUser?.isOwner && <p className="mt-1 text-[11px] text-slate-500">Указывается номер вашего аккаунта.</p>}
                 </div>
+              </div>
+
+              {/* Состояние кузова */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Состояние кузова (по желанию)</label>
+                <button
+                  type="button"
+                  onClick={() => setConditionOpen(true)}
+                  className="w-full py-3 px-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-[#C8102E] text-slate-700 text-sm font-bold cursor-pointer"
+                >
+                  {!condition ? 'Отметить повреждения на схеме' : marksOf(condition).length ? <><span>✓ Отмечено деталей:</span> <span>{marksOf(condition).length}</span> · <span>изменить</span></> : '✓ Состояние указано · изменить'}
+                </button>
+                <p className="text-[11px] text-slate-500 mt-1">Покупатели больше доверяют объявлениям, где состояние указано честно.</p>
+                {conditionOpen && (
+                  <CarConditionEditor value={condition} brand={brand} photos={photos} onClose={() => setConditionOpen(false)} onSave={setCondition} />
+                )}
               </div>
 
               {/* Описание */}

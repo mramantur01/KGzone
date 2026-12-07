@@ -69,6 +69,14 @@ export const CarsModerationPanel: React.FC = () => (
           {c.sellerName} · {c.sellerPhone} {c.plateNumber ? `· ${c.plateNumber}` : ''} {c.vin ? `· VIN ${c.vin}` : ''}
         </div>
         {c.description && c.description !== '—' && <div className="text-slate-400 line-clamp-2">{c.description}</div>}
+        {c.condition && (
+          <div className="flex flex-wrap items-center gap-2 text-slate-400">
+            <span>Состояние: отмечено деталей {Object.keys(c.condition.parts || {}).length}</span>
+            {[c.condition.sheet, ...Object.values(c.condition.parts || {}).map((d) => d?.photo)].filter(Boolean).map((url) => (
+              <a key={url} href={url} target="_blank" rel="noopener"><img src={url} alt="" className="w-14 h-10 object-cover rounded" /></a>
+            ))}
+          </div>
+        )}
       </>
     )}
   />

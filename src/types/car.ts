@@ -1,7 +1,29 @@
 export type Currency = 'USD' | 'KGS';
 export type Language = 'ru' | 'kg' | 'en';
 
+export type DamageKind = 'scratch' | 'dent' | 'paint' | 'swap' | 'rust';
+export type PartKey =
+  | 'bumperF' | 'hood' | 'windshield' | 'roof' | 'rearGlass' | 'trunk' | 'bumperR'
+  | 'fenderFL' | 'doorFL' | 'doorRL' | 'fenderRL' | 'fenderFR' | 'doorFR' | 'doorRR' | 'fenderRR';
+
+export interface PartDamage {
+  kind: DamageKind;
+  photo?: string; // close-up of the damage
+  pin?: { photo: string; x: number; y: number }; // place on one of the listing photos, 0..1
+}
+
+/** Condition of the car as the seller describes it. No field = the seller said nothing */
+export interface CarCondition {
+  allIntact?: boolean;
+  parts?: Partial<Record<PartKey, PartDamage>>;
+  frame?: 'ok' | 'bad';
+  airbags?: 'ok' | 'bad';
+  engine?: 'ok' | 'bad';
+  sheet?: string; // photo of an inspection sheet
+}
+
 export interface Car {
+  condition?: CarCondition;
   vipUntil?: string; // paid VIP placement (set by an admin)
   id: string;
   title: string;
