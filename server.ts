@@ -4952,6 +4952,15 @@ async function seoPageFor(pathname: string): Promise<SeoPage | null> {
   return null;
 }
 
+// Proves to Android that the KGzone app (Google Play) and this site belong together, so the app opens
+// without a browser address bar. After the first upload add the «App signing» SHA-256 from Play Console.
+const ANDROID_CERTS = [
+  '96:A8:60:5C:1A:53:86:4A:24:09:3C:E5:E7:50:38:21:A3:C1:86:92:B8:30:FD:9C:19:28:55:DC:D6:C6:1D:70', // upload key
+];
+app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+  res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'kg.kgzone.app', sha256_cert_fingerprints: ANDROID_CERTS } }]);
+});
+
 app.get('/robots.txt', (_req: Request, res: Response) => {
   res.type('text/plain').send(
     ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /kabinet', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n')

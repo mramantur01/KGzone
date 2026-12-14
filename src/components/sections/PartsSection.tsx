@@ -861,6 +861,18 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     );
   }, [partsList, selectedBrand, selectedModel, currentGeneration]);
 
+  // Once the visitor has typed what they need, only the search line and the results stay on the page.
+  // The blocks are hidden, not removed around the input, so the keyboard stays open while typing.
+  const searching = searchQuery.trim().length >= 2;
+  const wasSearching = React.useRef(false);
+  React.useEffect(() => {
+    if (wasSearching.current === searching) return;
+    wasSearching.current = searching;
+    // nothing is left above the search line, so the top of the page shows it whole under the header
+    if (searching) window.scrollTo(0, 0);
+    else document.getElementById('parts-search-box')?.scrollIntoView({ block: 'center' });
+  }, [searching]);
+
   const handleResetFilters = () => {
     setSideFilter('');
     setAxleFilter('');
@@ -932,6 +944,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
       <div className="max-w-[1440px] mx-auto relative z-10">
         
+        <div className={searching ? 'hidden' : 'contents'}>
         {/* TOP ACTION BAR: HEADING & ACTIONS */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 py-2 border-y border-neutral-850">
           <div>
@@ -986,12 +999,14 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           }}
         />
 
+        </div>
+
         {/* 2. ADVANCED SEARCH TERMINAL & DROM-STYLE QUICK SUGGESTIONS */}
-        <div className="bg-neutral-900/90 border border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-2xl mb-8 backdrop-blur-md relative overflow-hidden">
+        <div id="parts-search-box" className={`bg-neutral-900/90 border border-neutral-800 rounded-3xl shadow-2xl backdrop-blur-md relative overflow-hidden ${searching ? 'p-3.5 mb-4' : 'p-5 sm:p-6 mb-8'}`}>
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-600 via-amber-400 to-red-600" />
 
           {/* Main Search Input & Location */}
-          <div className="flex flex-col md:flex-row items-center gap-3 mb-3">
+          <div className={`flex flex-col md:flex-row items-center gap-3 ${searching ? '' : 'mb-3'}`}>
             <div className="relative flex-1 w-full">
               <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input
@@ -1012,6 +1027,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               )}
             </div>
 
+            <div className={searching ? 'max-md:hidden md:contents' : 'contents'}>
             <PhotoPartButton
               onResult={(r) => {
                 setSearchQuery(r.search || r.name);
@@ -1020,9 +1036,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               }}
               onError={(m) => showToast(m)}
             />
+            </div>
 
             {/* City or Market Selector */}
-            <div className="w-full md:w-64">
+            <div className={`w-full md:w-64 ${searching ? 'max-md:hidden' : ''}`}>
               <div className="relative">
                 <MapPin size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-red-400 pointer-events-none" />
                 <select
@@ -1042,7 +1059,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             {(searchQuery || selectedBrand || selectedModel || selectedYear || selectedCategory !== 'Все' || selectedSubPart !== 'Все' || selectedCityOrMarket !== 'Все' || selectedCondition !== 'Все' || selectedOriginalType !== 'Все' || sideFilter || axleFilter || makerFilter || priceMin || priceMax || onlyInStock || onlyWithVideo || onlyVerified || sellerTypeFilter !== 'Все' || deliveryFilter !== 'Все' || onlyWithPhoto || onlyFavorites) && (
               <button
                 onClick={handleResetFilters}
-                className="px-4 py-3.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold text-red-400 rounded-2xl flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                className={`${searching && !(selectedBrand || selectedModel || selectedYear || selectedCategory !== 'Все' || selectedSubPart !== 'Все' || selectedCityOrMarket !== 'Все' || selectedCondition !== 'Все' || selectedOriginalType !== 'Все' || sideFilter || axleFilter || makerFilter || priceMin || priceMax || onlyInStock || onlyWithVideo || onlyVerified || sellerTypeFilter !== 'Все' || deliveryFilter !== 'Все' || onlyWithPhoto || onlyFavorites) ? 'max-md:hidden' : ''} px-4 py-3.5 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold text-red-400 rounded-2xl flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors`}
               >
                 <RotateCcw size={14} />
                 <span>{isKg ? 'Тазалоо' : 'Сбросить'}</span>
@@ -1051,6 +1068,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           </div>
 
 
+          <div className={searching ? 'hidden' : 'contents'}>
           {/* Detailed Filters: Brand, Model, Year, Condition, Original/Analog, Price Range */}
           <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 pt-3 border-t border-neutral-800 text-xs">
             {/* Brand */}
@@ -1333,8 +1351,10 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               </label>
             ))}
           </div>
+          </div>
         </div>
 
+        <div className={searching ? 'hidden' : 'contents'}>
         {/* 3. 12 CATEGORIES RIBBON WITH SUB-PARTS */}
         <div className="mb-6 space-y-2.5">
           <div className="flex items-center gap-2 flex-wrap pb-2 text-xs font-bold">
@@ -1462,12 +1482,14 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
         <DealsStrip parts={partsList} isKg={isKg} onOpen={(p) => setSelectedPartForDetail(p)} />
         <TopSellersStrip isKg={isKg} />
 
+        </div>
+
         {/* 5. MAIN CONTENT LAYOUT: SIDEBAR WITH POPULAR MAKES + LISTINGS */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-12">
           
           {/* SIDEBAR: advertising slots (see src/data/adBanners.ts). The column stretches to the
               catalog's height; the last slot sticks to the screen in the remaining space. */}
-          <div className="hidden lg:flex lg:col-span-2 flex-col gap-4">
+          <div className={searching ? 'hidden' : 'hidden lg:flex lg:col-span-2 flex-col gap-4'}>
             <AdBannerSlot track banners={sideAds('top')} />
             {(['box1', 'box2', 'box3'] as SideSlot[]).map((slot, i) => (
               <AdBannerSlot track key={slot} banners={sideAds(slot)} variant="box" intervalMs={7000 + i * 1500} />
@@ -1478,7 +1500,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
           </div>
 
           {/* LISTINGS CONTAINER (9 cols on desktop) */}
-          <div className="lg:col-span-10">
+          <div className={searching ? 'lg:col-span-12' : 'lg:col-span-10'}>
+            <div className={searching ? 'hidden' : 'contents'}>
             <MyRequestsStrip />
             {selectedBrand && selectedModel && (
               <button
@@ -1508,11 +1531,15 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
               />
             )}
 
-            <CrossesPanel
-              query={searchQuery}
-              onSearch={(n) => setSearchQuery(n)}
-              onOpenPart={(id) => { const p = partsList.find((x) => x.id === id); if (p) setSelectedPartForDetail(p); }}
-            />
+            </div>
+
+            {!searching && (
+              <CrossesPanel
+                query={searchQuery}
+                onSearch={(n) => setSearchQuery(n)}
+                onOpenPart={(id) => { const p = partsList.find((x) => x.id === id); if (p) setSelectedPartForDetail(p); }}
+              />
+            )}
 
             {filteredParts.length === 0 ? (
               <div className="bg-neutral-900/90 rounded-3xl border border-neutral-800 p-12 text-center my-4">
@@ -1824,7 +1851,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                       </div>
 
                       {/* Right: Price & Quick Action Buttons */}
-                      <div className="flex items-center justify-between md:flex-col md:items-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800">
+                      <div className="flex flex-wrap md:flex-nowrap items-center justify-between md:flex-col md:items-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-800">
                         <div className="text-left md:text-right">
                           <div className="text-lg font-black text-emerald-400">
                             {money(part.priceKgs, currency)}
@@ -1834,7 +1861,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap md:flex-nowrap justify-end items-center gap-2 max-md:ml-auto">
                           {/* Click to reveal phone (Drom feature) */}
                           <button
                             onClick={() => showContacts(part)}
