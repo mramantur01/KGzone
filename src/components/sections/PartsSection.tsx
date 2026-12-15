@@ -179,7 +179,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  const viewMode: 'grid' | 'rows' = isPhone ? 'rows' : chosenView;
+  const viewMode: 'grid' | 'rows' = isPhone ? 'grid' : chosenView; // phones: two small cards per row
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -873,6 +873,12 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     else document.getElementById('parts-search-box')?.scrollIntoView({ block: 'center' });
   }, [searching]);
 
+  // closes the phone keyboard so the results are visible
+  const endSearchTyping = () => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    window.scrollTo({ top: 0 });
+  };
+
   const handleResetFilters = () => {
     setSideFilter('');
     setAxleFilter('');
@@ -1007,7 +1013,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
           {/* Main Search Input & Location */}
           <div className={`flex flex-col md:flex-row items-center gap-3 ${searching ? '' : 'mb-3'}`}>
-            <div className="relative flex-1 w-full">
+            <div className="flex w-full flex-1 items-center gap-2 min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input
                 type="text"
@@ -1015,7 +1022,9 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                 placeholder={isKg ? 'Тетикти издөө: аталышы, OEM артикул (2AR-FE, 04465-33471), контейнер...' : 'Поиск: деталь, марка, модель, OEM артикул (например: 2AR-FE, 04465-33471), контейнер...'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-10 py-3.5 bg-neutral-950 border border-neutral-700 rounded-2xl text-sm text-white placeholder-neutral-500 focus:outline-hidden focus:border-red-500 font-medium"
+                enterKeyHint="search"
+                onKeyDown={(e) => { if (e.key === 'Enter') endSearchTyping(); }}
+                className="w-full pl-10 pr-10 py-3.5 bg-neutral-950 border border-neutral-700 rounded-2xl text-base md:text-sm text-white placeholder-neutral-500 focus:outline-hidden focus:border-red-500 font-medium"
               />
               {searchQuery && (
                 <button
@@ -1025,6 +1034,15 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                   ✕
                 </button>
               )}
+            </div>
+            {/* phones: the keyboard hides the results, so a clear button closes it */}
+            <button
+              type="button"
+              onClick={endSearchTyping}
+              className="md:hidden shrink-0 px-4 py-3.5 rounded-2xl bg-red-600 active:bg-red-700 text-white text-sm font-black cursor-pointer"
+            >
+              {isKg ? 'Издөө' : 'Найти'}
+            </button>
             </div>
 
             <div className={searching ? 'max-md:hidden md:contents' : 'contents'}>
@@ -1579,12 +1597,12 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                   return (
                     <div
                       key={part.id}
-                      className="bg-neutral-900/95 border border-neutral-800 hover:border-neutral-700 min-w-0 rounded-2xl p-2.5 flex flex-col justify-between transition-all group shadow-xl hover:shadow-2xl relative overflow-hidden"
+                      className="bg-neutral-900/95 border border-neutral-800 hover:border-neutral-700 min-w-0 rounded-2xl p-2.5 max-md:p-1.5 flex flex-col justify-between transition-all group shadow-xl hover:shadow-2xl relative overflow-hidden"
                     >
                       <div>
                         {/* Image & Badges */}
                         <div
-                          className="relative h-36 rounded-xl overflow-hidden mb-2 bg-neutral-950 cursor-pointer"
+                          className="relative h-36 max-md:h-24 rounded-xl overflow-hidden mb-2 max-md:mb-1.5 bg-neutral-950 cursor-pointer"
                           onClick={() => setSelectedPartForDetail(part)}
                         >
                           <img
@@ -1598,31 +1616,31 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); togglePartFavorite(part.id); }}
-                            className="absolute bottom-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center cursor-pointer"
+                            className="absolute bottom-2.5 right-2.5 max-md:bottom-1 max-md:right-1 z-10 w-8 h-8 max-md:w-7 max-md:h-7 rounded-full bg-black/60 hover:bg-black/80 flex items-center justify-center cursor-pointer"
                             title={favoriteIds.includes(part.id) ? 'Удалить из избранного' : 'В избранное'}
                           >
                             <Heart size={15} className={favoriteIds.includes(part.id) ? 'fill-red-500 text-red-500' : 'text-white'} />
                           </button>
 
                           {isVip(part) && (
-                            <span className="absolute top-9 right-2 z-10 px-2 py-0.5 rounded-lg bg-amber-400 text-neutral-950 text-[10px] font-black">VIP</span>
+                            <span className="absolute top-9 right-2 max-md:top-auto max-md:right-auto max-md:bottom-1.5 max-md:left-1.5 z-10 px-2 py-0.5 rounded-lg bg-amber-400 text-neutral-950 text-[10px] font-black">VIP</span>
                           )}
                           {isDemoListing(part.id) && (
-                            <span className="absolute top-9 right-2 z-10 px-2 py-0.5 rounded-lg bg-slate-200 text-slate-800 text-[10px] font-black" title={DEMO_NOTICE}>
+                            <span className="absolute top-9 right-2 max-md:top-auto max-md:right-auto max-md:bottom-1.5 max-md:left-1.5 z-10 px-2 py-0.5 rounded-lg bg-slate-200 text-slate-800 text-[10px] font-black" title={DEMO_NOTICE}>
                               Пример
                             </span>
                           )}
 
                           {/* Condition badge */}
-                          <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-lg bg-neutral-950/85 backdrop-blur-md text-[10px] font-bold text-amber-400 border border-neutral-700">
+                          <span className="absolute top-2.5 left-2.5 max-md:top-1 max-md:left-1 px-2.5 max-md:px-1.5 py-0.5 rounded-lg bg-neutral-950/85 backdrop-blur-md text-[10px] font-bold text-amber-400 border border-neutral-700">
                             {part.condition}
                           </span>
                           {part.sellerOfficial
-                            ? <OfficialCompanyBadge className="absolute top-9 left-2.5 z-10" />
-                            : part.sellerVerified && <VerifiedSellerBadge withLabel size={11} className="absolute top-9 left-2.5 z-10" />}
+                            ? <OfficialCompanyBadge className="absolute top-9 left-2.5 z-10 max-md:hidden" />
+                            : part.sellerVerified && <VerifiedSellerBadge withLabel size={11} className="absolute top-9 left-2.5 z-10 max-md:hidden" />}
 
                           {/* Location badge */}
-                          <span className="absolute bottom-2.5 left-2 right-12 bg-neutral-950/90 backdrop-blur-md text-neutral-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-neutral-800 flex items-center gap-1">
+                          <span className="absolute bottom-2.5 left-2 right-12 max-md:hidden bg-neutral-950/90 backdrop-blur-md text-neutral-200 text-[10px] font-semibold px-2 py-0.5 rounded-lg border border-neutral-800 flex items-center gap-1">
                             <MapPin size={11} className="text-red-400 shrink-0" />
                             <span className="truncate" title={`${part.market}: ${part.containerInfo || part.storeLocation}`}>{part.market}: {part.containerInfo || part.storeLocation}</span>
                           </span>
@@ -1637,7 +1655,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         </div>
 
                         {/* OEM Part Number Bar */}
-                        <div className="flex items-center justify-between gap-1 bg-neutral-950/90 px-2 py-1 rounded-lg border border-neutral-800 mb-2 min-w-0">
+                        <div className="flex items-center justify-between gap-1 max-md:hidden bg-neutral-950/90 px-2 py-1 rounded-lg border border-neutral-800 mb-2 min-w-0">
                           <span className="text-[10px] text-neutral-400 shrink-0">OEM:</span>
                           <button
                             onClick={(e) => {
@@ -1655,16 +1673,16 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         {/* Title */}
                         <h3
                           onClick={() => setSelectedPartForDetail(part)}
-                          className="font-bold text-[13px] text-white line-clamp-2 mb-1 group-hover:text-amber-400 transition-colors cursor-pointer leading-snug"
+                          className="font-bold text-[13px] max-md:text-xs text-white line-clamp-2 mb-1 group-hover:text-amber-400 transition-colors cursor-pointer leading-snug"
                         >
                           {partTitle(part, language)}
                         </h3>
 
                         {/* Compatibility */}
-                        <div className="text-[11px] text-neutral-400 mb-1 truncate">
+                        <div className="max-md:hidden text-[11px] text-neutral-400 mb-1 truncate">
                           {isKg ? 'Шайкештик' : language === 'en' ? 'Fits' : 'Подходит'}: <span className="text-neutral-200 font-semibold">{part.brand} {part.model}{part.generation ? ' (' + part.generation + ')' : ''}</span>
                         </div>
-                        <div className="text-[11px] text-neutral-400 space-y-0.5">
+                        <div className="max-md:hidden text-[11px] text-neutral-400 space-y-0.5">
                           <div className="flex items-center gap-1 min-w-0">
                             {partSellerType(part) === 'legal' ? <Building size={11} className="shrink-0" /> : <User size={11} className="shrink-0" />}
                             <span className="truncate">{part.storeName || part.companyName || (isKg ? 'Көрсөтүлгөн эмес' : 'Не указано')}</span>
@@ -1690,8 +1708,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                       </div>
 
                       {/* BOTTOM: PRICE, STOCK & ACTIONS */}
-                      <div className="pt-3 border-t border-neutral-800/80">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-1 gap-y-1 mb-2">
+                      <div className="pt-3 max-md:pt-1 border-t border-neutral-800/80 max-md:border-0">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-1 gap-y-1 mb-2 max-md:mb-1.5">
                           <div>
                             <div className="text-base font-black text-emerald-400 leading-none">
                               {money(part.priceKgs, currency)}
@@ -1700,9 +1718,9 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                               <div className="text-[11px] text-neutral-500 line-through mt-0.5">{money(part.oldPriceKgs, currency)}</div>
                             ) : null}
                             {part.wholesalePriceKgs ? (
-                              <div className="text-[11px] text-sky-300 font-bold mt-0.5">Опт от {part.wholesaleMinQty || 2} шт: {money(part.wholesalePriceKgs, currency)}</div>
+                              <div className="max-md:hidden text-[11px] text-sky-300 font-bold mt-0.5">Опт от {part.wholesaleMinQty || 2} шт: {money(part.wholesalePriceKgs, currency)}</div>
                             ) : null}
-                            <div className="text-[10px] text-neutral-400 mt-1">
+                            <div className="text-[10px] text-neutral-400 mt-1 max-md:hidden">
                               {moneyOther(part.priceKgs, currency)}
                             </div>
                             {(() => {
@@ -1717,7 +1735,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                             })()}
                           </div>
 
-                          <div className="text-right">
+                          <div className="text-right max-md:hidden">
                             <span className="text-[10px] bg-neutral-950 text-emerald-400 border border-emerald-900/60 px-2 py-0.5 rounded-md font-bold block mb-0.5">
                               {part.stockStatus} ({part.stockCount} шт.)
                             </span>
@@ -1733,7 +1751,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                         </div>
 
                         {(partSide(part) || partAxle(part) || partNotes[part.id]) && (
-                          <div className="flex flex-wrap items-center gap-1.5 mb-2 text-[10px]">
+                          <div className="max-md:hidden flex flex-wrap items-center gap-1.5 mb-2 text-[10px]">
                             {partAxle(part) && <span className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-200 font-bold">{AXLE_LABEL[partAxle(part)!]}</span>}
                             {partSide(part) && <span className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-200 font-bold">{SIDE_LABEL[partSide(part)!]}</span>}
                             {partNotes[part.id] && <span className="px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 truncate max-w-full" title={partNotes[part.id]} data-no-i18n>📝 {partNotes[part.id]}</span>}
@@ -1769,7 +1787,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
                           <button
                             onClick={() => handleWhatsAppOrder(part)}
-                            className="py-2 px-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            className="max-md:hidden py-2 px-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"
                             title="Написать продавцу в WhatsApp"
                           >
                             <MessageCircle size={13} />
@@ -1778,7 +1796,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                           <button
                             type="button"
                             onClick={() => showContacts(part)}
-                            className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            className="max-md:hidden py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
                             title="Позвонить продавцу"
                           >
                             <Phone size={13} />
