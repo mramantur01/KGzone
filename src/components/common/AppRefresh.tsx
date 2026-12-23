@@ -22,8 +22,8 @@ async function serverBuild(): Promise<string> {
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || (a as HTMLElement).isContentEditable); };
 
 /**
- * Inside the installed app the phone hides the browser's «Назад / Вперёд»: our own two buttons (bottom left)
- * plus a swipe from the left edge of the screen to go back.
+ * Inside the installed app the phone hides the browser's «Назад / Вперёд»: our own two buttons (bottom left).
+ * Swiping sideways works everywhere (see useSwipeHistory below).
  */
 const historyPlace = () => {
   const idx = Number(window.history.state?.idx) || 0;
@@ -31,11 +31,55 @@ const historyPlace = () => {
   try { max = Math.max(idx, Number(sessionStorage.getItem('kgz-history-max')) || 0); } catch { /* storage unavailable */ }
   return { back: idx > 0, forward: idx < max };
 };
+/**
+ * Swipe to the right = back, swipe to the left = forward, like the browser's own gestures.
+ * Ignored while typing, in windows, over horizontally scrolling strips and over inputs.
+ * In a normal browser the phone's own edge gestures stay untouched (the first and last 28 px of the screen).
+ */
+const stripScrollsSideways = (el: Element | null) => {
+  for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowX;
+    if ((o === 'auto' || o === 'scroll') && n.scrollWidth > n.clientWidth + 4) return true;
+  }
+  return false;
+};
+function useSwipeHistory() {
+  useEffect(() => {
+    let s: { x: number; y: number; t: number } | null = null;
+    // a full-screen window (the small «install the app» card is not one)
+    const modalOpen = () => [...document.querySelectorAll('.fixed.inset-0, [role="dialog"]')].some((m) => { const r = m.getBoundingClientRect(); return r.width >= window.innerWidth * 0.8 && r.height >= window.innerHeight * 0.5; });
+    const onStart = (e: TouchEvent) => {
+      s = null;
+      if (e.touches.length !== 1 || typing() || modalOpen()) return;
+      const t = e.touches[0];
+      const edgeZone = runningAsApp() ? 0 : 28;
+      if (t.clientX < edgeZone || t.clientX > window.innerWidth - edgeZone) return;
+      const target = e.target as Element | null;
+      if (target?.closest('input, textarea, select, canvas, iframe, video, [contenteditable="true"], [data-no-swipe]') || stripScrollsSideways(target)) return;
+      s = { x: t.clientX, y: t.clientY, t: Date.now() };
+    };
+    const onEnd = (e: TouchEvent) => {
+      const a = s; s = null;
+      const t = e.changedTouches[0];
+      if (!a || !t) return;
+      const dx = t.clientX - a.x, dy = t.clientY - a.y;
+      if (Date.now() - a.t > 800 || Math.abs(dx) < 90 || Math.abs(dy) > Math.abs(dx) * 0.5 || Math.abs(dy) > 70) return;
+      const place = historyPlace();
+      if (dx > 0 && place.back) window.history.back();
+      else if (dx < 0 && place.forward) window.history.forward();
+    };
+    const cancel = () => { s = null; };
+    window.addEventListener('touchstart', onStart, { passive: true });
+    window.addEventListener('touchend', onEnd, { passive: true });
+    window.addEventListener('touchcancel', cancel, { passive: true });
+    return () => { window.removeEventListener('touchstart', onStart); window.removeEventListener('touchend', onEnd); window.removeEventListener('touchcancel', cancel); };
+  }, []);
+}
+
 const AppNav: React.FC = () => {
   const [place, setPlace] = useState(historyPlace);
   // Above the cabinet's bottom menu when it is on screen
   const [lift, setLift] = useState(0);
-  const edge = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const measure = () => {
       const bar = document.querySelector<HTMLElement>('nav.fixed.bottom-0');
@@ -49,19 +93,7 @@ const AppNav: React.FC = () => {
     const update = () => setPlace(historyPlace());
     window.addEventListener('popstate', update);
     window.addEventListener('kgz:history', update);
-    // Swipe right from the left edge = back (like in the browser)
-    const onStart = (e: TouchEvent) => { const t = e.touches[0]; edge.current = e.touches.length === 1 && t.clientX < 24 ? { x: t.clientX, y: t.clientY } : null; };
-    const onEnd = (e: TouchEvent) => {
-      const s = edge.current; edge.current = null;
-      const t = e.changedTouches[0];
-      if (s && t && t.clientX - s.x > 90 && Math.abs(t.clientY - s.y) < 60 && historyPlace().back) window.history.back();
-    };
-    window.addEventListener('touchstart', onStart, { passive: true });
-    window.addEventListener('touchend', onEnd, { passive: true });
-    return () => {
-      window.removeEventListener('popstate', update); window.removeEventListener('kgz:history', update);
-      window.removeEventListener('touchstart', onStart); window.removeEventListener('touchend', onEnd);
-    };
+    return () => { window.removeEventListener('popstate', update); window.removeEventListener('kgz:history', update); };
   }, []);
   const btn = 'w-11 h-11 flex items-center justify-center rounded-full transition-colors disabled:opacity-30 cursor-pointer disabled:cursor-default';
   return (
@@ -73,6 +105,7 @@ const AppNav: React.FC = () => {
 };
 
 export const AppRefresh: React.FC = () => {
+  useSwipeHistory();
   const [pull, setPull] = useState(0);
   const [busy, setBusy] = useState(false);
   const start = useRef<number | null>(null);
