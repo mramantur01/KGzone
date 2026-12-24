@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { timingSafeEqual, randomUUID, randomBytes, createHmac, scrypt } from 'crypto';
-import { storePhoto, photoStoreReady, fetchPhoto } from './photoStore.ts';
+import { storePhoto, photoStoreReady, fetchPhoto, r2Ready } from './photoStore.ts';
 import { GoogleGenAI } from '@google/genai';
 import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
@@ -4042,12 +4042,21 @@ const FEED_CATEGORIES: [RegExp, string][] = [
 const feedCategory = (name: string) => (FEED_CATEGORIES.find(([re]) => re.test(name)) || [, 'Кузов'])[1] as string;
 
 /** Copy one photo from the seller's server to our own storage (Vercel Blob). Returns '' on any problem. */
+const feedPhotoKey = (pathname: string) => 'feedphoto:' + createHash('sha1').update(pathname).digest('hex').slice(0, 20);
+/** Our own copy of a seller's photo, if it was made earlier. Copies left in the blocked Blob storage do not count. */
+async function knownFeedCopy(src: string): Promise<string> {
+  try {
+    const known = await kvGet<string>(feedPhotoKey(new URL(src).pathname));
+    return known && !known.includes('.blob.vercel-storage.com') ? known : '';
+  } catch { return ''; }
+}
+
 async function copyFeedPhoto(src: string): Promise<string> {
   let u: URL;
   try { u = new URL(src); } catch { return ''; }
   if (!FEED_HOST.test(u.hostname)) return '';
-  const key = 'feedphoto:' + createHash('sha1').update(u.pathname).digest('hex').slice(0, 20);
-  const known = await kvGet<string>(key);
+  const key = feedPhotoKey(u.pathname);
+  const known = await knownFeedCopy(src);
   if (known) return known;
   // The seller's photo server answers fast over plain http; its https address hangs, so the link is used as given
   const tryFetch = async (url: string, ms: number) => {
@@ -4122,6 +4131,34 @@ app.get('/api/feed-img', asyncRoute(async (req: Request, res: Response) => {
   res.end(bytes);
 }));
 
+// Moves seller photos that are still shown from the seller's server into our own storage, a portion at a time.
+// Owner only. `offset` skips parts whose photos could not be copied, so one bad photo does not stop the rest.
+app.post('/api/admin/move-photos', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
+  if (!r2Ready()) return res.status(503).json({ success: false, error: 'Хранилище R2 не настроено' });
+  const limit = Math.min(40, Math.max(1, Math.floor(Number(req.body?.limit) || 24)));
+  const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
+  const proxied = `${SITE_URL}/api/feed-img?p=`;
+  const waiting = (await listRecords<any>('parts')).filter((p) => (p.images || []).some((u: string) => u.startsWith(proxied)));
+  const photosLeft = waiting.reduce((n, p) => n + p.images.filter((u: string) => u.startsWith(proxied)).length, 0);
+  if (req.body?.dryRun === true) return res.json({ success: true, parts: waiting.length, photos: photosLeft });
+
+  let moved = 0, failed = 0, failedParts = 0, done = 0;
+  for (const part of waiting.slice(offset)) {
+    if (moved + failed >= limit) break;
+    const images: string[] = await Promise.all(part.images.map(async (u: string) => {
+      if (!u.startsWith(proxied)) return u;
+      const copy = await copyFeedPhoto(FEED_PHOTO_BASE + decodeURIComponent(u.slice(proxied.length))).catch(() => '');
+      if (copy) moved++; else failed++;
+      return copy || u;
+    }));
+    await updateRecord('parts', part.id, { images, image: images[0] });
+    if (images.some((u) => u.startsWith(proxied))) failedParts++;
+    done++;
+  }
+  const nextOffset = offset + failedParts;
+  res.json({ success: true, moved, failed, parts: done, partsLeft: waiting.length - done + failedParts, photosLeft: photosLeft - moved, nextOffset, finished: nextOffset >= waiting.length - done + failedParts });
+}));
+
 const FEED_CONDITION: Record<string, string> = { 'БУ': 'Б/У с разбора', 'Б/У': 'Б/У с разбора', 'Контракт': 'Б/у (Контрактный)', 'Новый': 'Новый' };
 
 app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
@@ -4178,7 +4215,9 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
     try {
       let images: string[] = prev?.images || [];
       if (proxyPhotos) {
-        images = (x['Фото'] || '').split(',').map((u2) => proxyPhotoUrl(u2.trim())).filter(Boolean).slice(0, 8);
+        // Photos already copied to our storage stay there; only new ones are shown from the seller's server
+        const sources = (x['Фото'] || '').split(',').map((u2) => u2.trim()).filter(Boolean).slice(0, 8);
+        images = (await Promise.all(sources.map(async (src) => (await knownFeedCopy(src)) || proxyPhotoUrl(src)))).filter(Boolean);
         photos += images.length;
       } else if (!images.length) {
         const urls = (x['Фото'] || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);

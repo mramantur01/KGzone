@@ -13,6 +13,7 @@ const r2 = () => {
 // Address the photos are shown at. R2_PUBLIC_URL is only needed if the photos get their own domain later.
 const publicBase = () => (process.env.R2_PUBLIC_URL || `${process.env.SITE_URL || 'https://kgzone.kg'}/photo`).replace(/\/+$/, '');
 
+export const r2Ready = () => !!r2();
 export const photoStoreReady = () => !!r2() || !!process.env.BLOB_READ_WRITE_TOKEN;
 
 /** Saves one photo and returns its public https address. `name` looks like parts/<uuid>.jpg */
