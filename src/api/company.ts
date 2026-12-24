@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { call } from './admin';
+import { call, callAll } from './admin';
 import { refreshParts } from './parts';
 import type { AutoPartItem } from '../types/car';
 import type { ModerationInfo } from './admin';
@@ -73,7 +73,7 @@ export function useCompany(userId: string | undefined) {
 
 const after = async <T,>(p: Promise<T>) => { const r = await p; refreshParts(true); return r; };
 
-export const listCompanyParts = () => call<{ parts: CompanyPart[] }>('/api/company/parts').then((r) => r.parts);
+export const listCompanyParts = () => callAll<{ parts: CompanyPart[] }>('/api/company/parts', ['parts']).then((r) => r.parts);
 export const createCompanyPart = (part: Record<string, unknown>) => after(call('/api/company/parts', { method: 'POST', body: JSON.stringify(part) }));
 export const updateCompanyPart = (id: string, patch: Record<string, unknown>) =>
   after(call(`/api/company/parts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }));

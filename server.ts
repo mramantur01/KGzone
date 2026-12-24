@@ -69,6 +69,13 @@ function initStore(seed: Record<Collection, any[]>): Promise<void> {
 // whole database each time. A change to the goods themselves drops it at once.
 const CATALOG_CACHE_MS = Number(process.env.CATALOG_CACHE_MS ?? 5_000);
 const CATALOG_PAGE = Math.max(1, Number(process.env.CATALOG_PAGE_SIZE ?? 300));
+// Lists of the owner and the sellers go in portions too: the whole list only when no ?page is asked (older apps)
+function sendList(req: Request, res: Response, lists: Record<string, any[]>) {
+  if (req.query.page === undefined) return res.json({ success: true, ...lists });
+  const page = Math.max(0, parseInt(String(req.query.page), 10) || 0);
+  const portion = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.slice(page * CATALOG_PAGE, (page + 1) * CATALOG_PAGE)]));
+  res.json({ success: true, ...portion, pages: Math.max(1, ...Object.values(lists).map((v) => Math.ceil(v.length / CATALOG_PAGE))) });
+}
 let catalogCache: { at: number; list: Promise<any[]> } | null = null;
 /** Fields that change all the time (counters) and need not appear in the catalog at once */
 const SLOW_PART_FIELDS = new Set(['views', 'viewsByDay', 'contactsCount', 'contactsByDay', 'favBy', 'soldAsk', 'noStockReports', 'tr']);
@@ -2018,7 +2025,7 @@ app.get('/api/admin/check', requirePerm('listings', 'reports', 'reviews', 'reque
 app.get('/api/admin/parts', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
   const status = String(req.query.status || 'all');
   const parts = await listRecords('parts');
-  res.json({ success: true, parts: status === 'all' ? parts : parts.filter((p: any) => p.moderation?.status === status) });
+  sendList(req, res, { parts: status === 'all' ? parts : parts.filter((p: any) => p.moderation?.status === status) });
 }));
 
 // Admin-added parts are published immediately
@@ -2207,9 +2214,13 @@ const publicCar = ({ moderation, ownerId, inn, ...car }: any, verified?: Set<str
   publishedDate: car.publishedDate || (car.createdAt ? new Date(car.createdAt).toLocaleDateString('ru-RU') : ''),
 });
 
-app.get('/api/cars', asyncRoute(async (_req: Request, res: Response) => {
+// ?page=N gives the cars in portions, like the parts catalog: one answer with thousands of cars would not pass
+app.get('/api/cars', asyncRoute(async (req: Request, res: Response) => {
   const [cars, verified] = await Promise.all([listRecords('cars'), trustedOwners()]);
-  res.json({ success: true, cars: cars.filter(isLive).map((c: any) => publicCar(c, verified)) });
+  const all = cars.filter(isLive);
+  if (req.query.page === undefined) return res.json({ success: true, cars: all.map((c: any) => publicCar(c, verified)) });
+  const page = Math.max(0, parseInt(String(req.query.page), 10) || 0);
+  res.json({ success: true, cars: all.slice(page * CATALOG_PAGE, (page + 1) * CATALOG_PAGE).map((c: any) => publicCar(c, verified)), total: all.length, pages: Math.max(1, Math.ceil(all.length / CATALOG_PAGE)) });
 }));
 
 app.post('/api/cars', requireUser, asyncRoute(async (req: Request, res: Response) => {
@@ -2256,7 +2267,7 @@ app.post('/api/cars', requireUser, asyncRoute(async (req: Request, res: Response
 app.get('/api/admin/cars', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
   const status = String(req.query.status || 'all');
   const cars = await listRecords('cars');
-  res.json({ success: true, cars: status === 'all' ? cars : cars.filter((c: any) => c.moderation?.status === status) });
+  sendList(req, res, { cars: status === 'all' ? cars : cars.filter((c: any) => c.moderation?.status === status) });
 }));
 
 app.patch('/api/admin/cars/:id/moderate', requirePerm('listings'), asyncRoute(async (req: Request, res: Response) => {
@@ -2978,9 +2989,9 @@ app.get('/api/my/listings', requireUser, asyncRoute(async (req: Request, res: Re
   const user: UserRecord = (req as any).user;
   const [parts, cars] = await Promise.all([listRecords('parts'), listRecords('cars')]);
   const mine = parts.filter((p: any) => p.ownerId === user.id);
-  await endExpiredSales(mine);
-  res.json({
-    success: true,
+  // once per load of the list, not again for every following portion
+  if (!Number(req.query.page)) await endExpiredSales(mine);
+  sendList(req, res, {
     // who saved an item stays private: the seller sees only how many
     parts: mine.map(({ favBy, ...p }: any) => ({ ...p, favCount: Array.isArray(favBy) ? favBy.length : 0 })),
     cars: cars.filter((c: any) => c.ownerId === user.id),
@@ -3838,7 +3849,7 @@ app.put('/api/company/warehouses', requireCompany('warehouses'), asyncRoute(asyn
 
 app.get('/api/company/parts', requireCompany(), asyncRoute(async (req: Request, res: Response) => {
   const ctx: CompanyContext = (req as any).company;
-  res.json({ success: true, parts: await companyParts(ctx.companyId) });
+  sendList(req, res, { parts: await companyParts(ctx.companyId) });
 }));
 
 app.post('/api/company/parts', requireCompany('catalog.edit'), asyncRoute(async (req: Request, res: Response) => {

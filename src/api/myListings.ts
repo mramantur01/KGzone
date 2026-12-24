@@ -1,4 +1,4 @@
-import { call, type ModerationInfo } from './admin';
+import { call, callAll, type ModerationInfo } from './admin';
 import type { AutoPartItem, Car } from '../types/car';
 import { refreshParts } from './parts';
 import { refreshCars } from './cars';
@@ -25,7 +25,7 @@ export type ListingKind = 'parts' | 'cars';
 export const importMyParts = (rows: Record<string, unknown>[]) =>
   call<{ created: number; updated: number; errors: { row: number; error: string }[]; noPhoto: number; moderation: string }>('/api/my/import', { method: 'POST', body: JSON.stringify({ rows }) });
 
-export const listMyListings = () => call<{ parts: MyPart[]; cars: MyCar[] }>('/api/my/listings');
+export const listMyListings = () => callAll<{ parts: MyPart[]; cars: MyCar[] }>('/api/my/listings', ['parts', 'cars']);
 
 const after = async <T,>(p: Promise<T>) => {
   const r = await p;

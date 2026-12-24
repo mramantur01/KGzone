@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { AutoPartItem } from '../types/car';
 import { AUTO_PARTS } from '../data/mockData';
-import { call, type ModerationInfo, type ModerationStatus } from './admin';
+import { call, callAll, type ModerationInfo, type ModerationStatus } from './admin';
 import { HIDE_DEMO_PARTS_AT, vipFirst } from '../utils/demo';
 
 export { getAdminKey, setAdminKey, checkAdminKey } from './admin';
@@ -68,7 +68,7 @@ export const submitPart = (part: Partial<AutoPartItem>) =>
 
 // ---- admin ----
 export const listAdminParts = (status: PartStatus | 'all' = 'all') =>
-  call<{ parts: ModeratedPart[] }>(`/api/admin/parts?status=${status}`, {}, true).then((d) => d.parts);
+  callAll<{ parts: ModeratedPart[] }>(`/api/admin/parts?status=${status}`, ['parts'], true).then((d) => d.parts);
 
 export const moderatePart = async (id: string, action: 'approve' | 'reject', reason?: string) => {
   const r = await call<{ part: ModeratedPart }>(`/api/admin/parts/${encodeURIComponent(id)}/moderate`, {

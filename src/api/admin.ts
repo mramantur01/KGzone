@@ -41,6 +41,23 @@ export async function call<T>(url: string, init: RequestInit = {}, admin = false
   return data as T;
 }
 
+/**
+ * A long list in portions (?page=N): one answer with thousands of goods would not pass through the server.
+ * The first portion goes alone, the rest by four at a time.
+ */
+export async function callAll<T>(url: string, keys: string[], admin = false): Promise<T> {
+  const portion = (page: number) => call<any>(`${url}${url.includes('?') ? '&' : '?'}page=${page}`, {}, admin);
+  const first = await portion(0);
+  const got = [first];
+  for (let from = 1; from < (first.pages || 1); from += 4) {
+    got.push(...await Promise.all(Array.from({ length: Math.min(4, first.pages - from) }, (_, i) => portion(from + i))));
+  }
+  const all: any = { ...first };
+  // an item added between two portions can come twice
+  for (const k of keys) all[k] = [...new Map(got.flatMap((g) => g[k] || []).map((x: any) => [x.id, x])).values()];
+  return all as T;
+}
+
 export const checkAdminKey = async (key: string) => {
   const prev = getAdminKey();
   setAdminKey(key);
