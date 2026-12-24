@@ -36,6 +36,12 @@ export async function storePhoto(name: string, bytes: Buffer, contentType: strin
   return `${publicBase()}/${name}`;
 }
 
+/** "parts/<file>" when the address is a photo of this folder in our own R2 storage, otherwise '' */
+export function ownPhotoName(url: string, folder: 'parts' | 'cars'): string {
+  const name = url.startsWith(`${publicBase()}/${folder}/`) ? url.slice(publicBase().length + 1) : '';
+  return /^(parts|cars)\/[A-Za-z0-9_-]+\.[a-z]+$/.test(name) ? name : '';
+}
+
 /** Reads a photo back from R2 (null when R2 is not set up) */
 export async function fetchPhoto(name: string): Promise<Response | null> {
   const c = r2();

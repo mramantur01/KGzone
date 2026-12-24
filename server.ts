@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { timingSafeEqual, randomUUID, randomBytes, createHmac, scrypt } from 'crypto';
-import { storePhoto, photoStoreReady, fetchPhoto, r2Ready } from './photoStore.ts';
+import { storePhoto, photoStoreReady, fetchPhoto, r2Ready, ownPhotoName } from './photoStore.ts';
 import { GoogleGenAI } from '@google/genai';
 import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
@@ -149,6 +149,24 @@ const ai = new GoogleGenAI({
     },
   },
 });
+
+// When the Google account runs out of credits, stop asking for a while: every page load was repeating the refused request
+const AI_PAUSE_MS = 6 * 3600_000;
+let aiPausedUntil = 0;
+const aiPaused = () => Date.now() < aiPausedUntil;
+async function askGemini(params: Parameters<typeof ai.models.generateContent>[0]) {
+  if (aiPaused()) throw Object.assign(new Error('Gemini is paused: no credits'), { status: 402, paused: true });
+  try {
+    return await ai.models.generateContent(params);
+  } catch (err: any) {
+    if (err?.status === 402) {
+      aiPausedUntil = Date.now() + AI_PAUSE_MS;
+      err.paused = true;
+      console.warn('[Gemini] no credits left: AI requests paused for 6 hours');
+    }
+    throw err;
+  }
+}
 
 // Initialize express app
 const app = express();
@@ -1209,7 +1227,7 @@ async function morningJob() {
 /** Listings in Kyrgyz and English: a few parts per run, only when the text changed */
 const trSource = (x: any) => createHash('sha256').update(`${x.title}|${x.description || ''}`).digest('hex').slice(0, 16);
 async function translateSome(parts: any[]) {
-  if (!process.env.GEMINI_API_KEY) return 0;
+  if (!process.env.GEMINI_API_KEY || aiPaused()) return 0;
   const todo = parts.filter((x) => isPublicPart(x) && x.tr?.src !== trSource(x)).slice(0, 8);
   let done = 0;
   for (const x of todo) {
@@ -1226,7 +1244,7 @@ async function translateSome(parts: any[]) {
 }
 
 async function aiAnswerQuestions(parts: any[]) {
-  if (!process.env.GEMINI_API_KEY) return 0;
+  if (!process.env.GEMINI_API_KEY || aiPaused()) return 0; // a question must not be marked as tried while nobody can answer
   const wait = Number(process.env.QUESTION_AI_MIN ?? 120) * 60_000;
   const byId = new Map(parts.map((x) => [x.id, x]));
   const todo = (await listRecords<PartQuestion>('questions')).filter((q) => !q.answer && !(q as any).aiTried && Date.now() - (Date.parse(q.createdAt) || Date.now()) >= wait).slice(0, 5);
@@ -5295,6 +5313,12 @@ app.get('/sitemap.xml', asyncRoute(async (_req: Request, res: Response) => {
   res.type('application/xml').send(xml);
 }));
 
+// Addresses the app itself knows (see src/seo/routes.ts)
+const APP_PAGE = /^\/(?:(?:index\.html|(?:zapchasti|zapchast|avto|sto|faq|akcii|otzyvy|novosti|kabinet|pravila|konfidencialnost|magazin|prodavcam|zayavka|rynki|reklama|spectehnika|selhoztehnika)(?:\/.*)?))?$/i;
+const NOT_FOUND_HTML = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Страница не найдена | KGzone</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;background:#111;color:#eee;font-family:system-ui,sans-serif;padding:24px}a{display:inline-block;margin:8px;padding:14px 22px;border-radius:12px;background:#b92b35;color:#fff;text-decoration:none;font-weight:700}h1{font-size:64px;margin:0;color:#fbbf24}</style></head>
+<body><main><h1>404</h1><p>Такой страницы нет.<br>Мындай баракча жок.</p><a href="/zapchasti">Запчасти</a><a href="/">Главная</a></main></body></html>`;
+
 // Page requests (not files, not API): send prepared HTML when we have it
 app.get(/^\/(zapchasti|zapchast|avto|sto|faq|akcii|otzyvy|novosti|kabinet|pravila|konfidencialnost|magazin|prodavcam|zayavka|rynki|reklama|spectehnika|selhoztehnika)(\/.*)?$/, (req: Request, res: Response, next: () => void) => {
   if (!isProd) return next();
@@ -6117,10 +6141,11 @@ app.post('/api/admin/:kind/:id/vip', requirePerm('vip'), asyncRoute(async (req: 
 async function geminiJson(parts: any[]): Promise<string> {
   for (const model of ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
     try {
-      const r = await ai.models.generateContent({ model, contents: [{ role: 'user', parts }], config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(25000) } });
+      const r = await askGemini({ model, contents: [{ role: 'user', parts }], config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(25000) } });
       return r.text || '';
     } catch (err: any) {
       const timedOut = err?.name === 'AbortError' || err?.name === 'TimeoutError';
+      if (err?.paused) return '';
       if (!timedOut && ![429, 500, 503, 404].includes(err?.status)) { console.error('[Gemini]', err); return ''; }
     }
   }
@@ -6135,10 +6160,11 @@ app.post('/api/ai/listing-from-photo', requireUser, asyncRoute(async (req: Reque
   if (tooMany(`aifill:${user.id}`, 20, 60 * 60_000)) return res.status(429).json({ success: false, error: 'Слишком много фото. Попробуйте через час.' });
   const url = str(req.body?.url, 400);
   // Only photos uploaded to our own storage (no requests to other sites)
-  if (!/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/parts\/[A-Za-z0-9._-]+$/.test(url)) return res.status(400).json({ success: false, error: 'Сначала загрузите фото детали' });
-  const img = await fetch(url, { signal: AbortSignal.timeout(15000) });
-  const type = img.headers.get('content-type') || '';
-  if (!img.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return res.status(400).json({ success: false, error: 'Не удалось открыть фото' });
+  const stored = ownPhotoName(url, 'parts');
+  if (!stored && !/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/parts\/[A-Za-z0-9._-]+$/.test(url)) return res.status(400).json({ success: false, error: 'Сначала загрузите фото детали' });
+  const img = stored ? await fetchPhoto(stored) : await fetch(url, { signal: AbortSignal.timeout(15000) });
+  const type = img?.headers.get('content-type') || '';
+  if (!img?.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return res.status(400).json({ success: false, error: 'Не удалось открыть фото' });
   const bytes = Buffer.from(await img.arrayBuffer());
   if (bytes.length > 3_000_000) return res.status(413).json({ success: false, error: 'Фото слишком большое' });
   const cats = (Array.isArray(req.body?.categories) ? req.body.categories : []).map((x: unknown) => str(x, 60)).filter(Boolean).slice(0, 40);
@@ -6189,7 +6215,7 @@ app.post('/api/ai/identify-part', asyncRoute(async (req: Request, res: Response)
   let text = '';
   for (const model of ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
     try {
-      const r = await ai.models.generateContent({
+      const r = await askGemini({
         model,
         contents: [{ role: 'user', parts: [{ inlineData: { mimeType: `image/${m[1]}`, data: m[2] } }, { text: prompt }] }],
         config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(25000) },
@@ -6198,6 +6224,7 @@ app.post('/api/ai/identify-part', asyncRoute(async (req: Request, res: Response)
       break;
     } catch (err: any) {
       const timedOut = err?.name === 'AbortError' || err?.name === 'TimeoutError';
+      if (err?.paused) break;
       if (!timedOut && ![429, 500, 503, 404].includes(err?.status)) { console.error('[Gemini] identify:', err); break; }
     }
   }
@@ -6860,7 +6887,7 @@ app.post('/api/ai/consultant', async (req: Request, res: Response) => {
     let lastError: any;
     for (const model of models) {
       try {
-        response = await ai.models.generateContent({
+        response = await askGemini({
           model,
           contents,
           config: {
@@ -6930,7 +6957,9 @@ async function startServer() {
       app.use('/assets', (_req: Request, res: Response) => {
         res.status(404).end();
       });
-      app.get('*', (_req: Request, res: Response) => {
+      app.get('*', (req: Request, res: Response) => {
+        // A mistyped address gets «not found», not the home page (search engines must not index it)
+        if (!APP_PAGE.test(req.path)) return res.status(404).type('html').send(NOT_FOUND_HTML);
         // No ETag/Last-Modified: on Vercel every build has the same file mtime, and index.html
         // often keeps the same size, so the browser would get 304 and keep a stale page.
         res.setHeader('Cache-Control', 'no-store');
