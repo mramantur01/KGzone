@@ -46,7 +46,7 @@ import { PartSellerPortalModal } from '../modals/PartSellerPortalModal';
 import { AllBrandsModal } from '../common/AllBrandsModal';
 import { PartsSliderBanner } from './PartsSliderBanner';
 import { ContactModal } from '../modals/ContactModal';
-import { money, moneyOther } from '../../utils/money';
+import { money, moneyOther, isOnRequest, somText } from '../../utils/money';
 import { AdBannerSlot } from '../common/AdBannerSlot';
 import type { AdBanner } from '../../data/adBanners';
 import { useBanner } from '../../api/banner';
@@ -250,7 +250,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   React.useEffect(() => {
     if (selectedPartForDetail) {
       setPath(partPath(selectedPartForDetail));
-      setTitle(`${selectedPartForDetail.title} — ${selectedPartForDetail.priceKgs.toLocaleString('ru-RU')} сом`);
+      setTitle(`${selectedPartForDetail.title} — ${somText(selectedPartForDetail.priceKgs)}`);
       return;
     }
     if (pendingPartId) return;
@@ -722,8 +722,12 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
 
     // Sorting
     result.sort((a, b) => {
-      if (sortBy === 'price_asc') return a.priceKgs - b.priceKgs;
-      if (sortBy === 'price_desc') return b.priceKgs - a.priceKgs;
+      // "Price on request" parts go to the end of both price sorts
+      const pa = a.priceKgs > 0 ? a.priceKgs : null, pb = b.priceKgs > 0 ? b.priceKgs : null;
+      if (sortBy === 'price_asc' || sortBy === 'price_desc') {
+        if (pa === null || pb === null) return pa === pb ? 0 : pa === null ? 1 : -1;
+        return sortBy === 'price_asc' ? pa - pb : pb - pa;
+      }
       if (sortBy === 'popular') return (b.views || 0) - (a.views || 0);
       if (sortBy === 'relevance') return relevance(b) - relevance(a);
       // Newest first: database listings carry a date, built-in demo listings keep their order;
@@ -916,7 +920,11 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     return true;
   };
   // A guest goes to registration first, also from example listings
-  const orderPart = (part: AutoPartItem) => { if (!guestToSignUp() && !demoBlocked(part)) setOrderedPart(part); };
+  // "Price on request" parts can't be put in the cart or ordered online: the buyer asks the seller for the price
+  const orderPart = (part: AutoPartItem) => {
+    if (isOnRequest(part.priceKgs)) { showContacts(part); return; }
+    if (!guestToSignUp() && !demoBlocked(part)) setOrderedPart(part);
+  };
 
   const activeFilterCount = [selectedBrand, selectedModel, selectedYear, selectedCondition !== 'Все' && selectedCondition, selectedOriginalType !== 'Все' && selectedOriginalType, sideFilter, axleFilter, makerFilter, priceMin, priceMax, sellerTypeFilter !== 'Все' && sellerTypeFilter, deliveryFilter !== 'Все' && deliveryFilter, onlyInStock, onlyVerified, onlyWithPhoto, onlyFavorites].filter(Boolean).length;
 
@@ -1767,7 +1775,15 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                             <span>Подробнее</span>
                           </button>
 
-                          {cartLines.some((l) => l.partId === part.id) ? (
+                          {isOnRequest(part.priceKgs) ? (
+                            <button
+                              onClick={() => showContacts(part)}
+                              className="py-2 px-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Phone size={13} className="shrink-0 hidden min-[1380px]:block" />
+                              <span>{isKg ? 'Баасын сурап көр' : 'Узнать цену'}</span>
+                            </button>
+                          ) : cartLines.some((l) => l.partId === part.id) ? (
                             <button
                               onClick={() => openCart()}
                               className="py-2 px-1 bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-1 cursor-pointer"

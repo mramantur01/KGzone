@@ -1,7 +1,7 @@
 import { backdropClose } from '../../utils/backdrop';
 import { DetailAdStrip } from '../ads/AdSpots';
 import { ContactModal } from './ContactModal';
-import { money, moneyOther } from '../../utils/money';
+import { money, moneyOther, isOnRequest, somText } from '../../utils/money';
 import { partPath } from '../../seo/routes';
 import { Share2, ImageDown } from 'lucide-react';
 import { ShareImageModal } from '../common/ShareImageModal';
@@ -88,6 +88,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
 
   const isKg = language === 'kg';
   const priceSom = part.priceKgs;
+  const onRequest = isOnRequest(part.priceKgs);
   const priceUsd = Math.round(priceSom / USD_TO_KGS_RATE);
 
   // Gallery state
@@ -99,7 +100,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
   const viewsCount = part.views || 0;
 
   useEffect(() => {
-    recordView({ kind: 'part', id: part.id, title: part.title, image: part.image, price: `${part.priceKgs.toLocaleString('ru-RU')} сом` });
+    recordView({ kind: 'part', id: part.id, title: part.title, image: part.image, price: somText(part.priceKgs) });
     setSelectedImageIdx(0);
   }, [part.id]);
 
@@ -422,13 +423,14 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                   </div>
                   <div className="text-right">
                     <span className="text-xs font-bold text-neutral-400">{moneyOther(priceSom, currency)}</span>
-                    <span className="text-[10px] text-neutral-500 block">курс 1$ = {USD_TO_KGS_RATE} KGS</span>
+                    {!onRequest && <span className="text-[10px] text-neutral-500 block">курс 1$ = {USD_TO_KGS_RATE} KGS</span>}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <button
                     onClick={() => {
+                      if (onRequest) { handleRevealPhone(); return; }
                       if (guestToSignUp()) return;
                       if (isDemo) { onClose(); onOpenOrder(part); return; }
                       if (!inCartNow) addToCart(part.id);
@@ -437,7 +439,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                     className={`py-3 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${inCartNow ? 'bg-amber-400 hover:bg-amber-300 text-neutral-950' : 'bg-red-600 hover:bg-red-500 text-white shadow-red-950/50'}`}
                   >
                     <Truck size={16} />
-                    <span>{inCartNow ? 'В корзине — оформить' : 'В корзину'}</span>
+                    <span>{onRequest ? (isKg ? 'Баасын сурап көр' : 'Узнать цену') : inCartNow ? 'В корзине — оформить' : 'В корзину'}</span>
                   </button>
 
                   <a
@@ -471,7 +473,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                 {picture && (
                   <ShareImageModal
                     title={part.title}
-                    price={`${part.priceKgs.toLocaleString('ru-RU')} сом`}
+                    price={somText(part.priceKgs)}
                     place={[part.market, part.containerInfo, part.storeCity].filter(Boolean).join(', ')}
                     photo={part.images?.[0] || part.image}
                     path={partPath(part)}
@@ -659,7 +661,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                           <button key={p.id} type="button" onClick={() => onSelectPart?.(p)} className="w-full text-left flex items-center gap-2 p-1.5 rounded-lg hover:bg-neutral-800 cursor-pointer">
                             {p.image && <img src={p.image} alt="" className="w-9 h-9 rounded object-cover shrink-0" />}
                             <span className="flex-1 min-w-0 truncate text-neutral-200" data-no-i18n>{p.title}</span>
-                            <span className="font-black text-emerald-400 whitespace-nowrap">{p.priceKgs.toLocaleString('ru-RU')} сом</span>
+                            <span className="font-black text-emerald-400 whitespace-nowrap">{somText(p.priceKgs)}</span>
                           </button>
                         )) : (
                           <div className="flex items-center gap-2 p-1.5 text-neutral-400">
@@ -713,7 +715,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                         </div>
                         <div className="mt-2 pt-2 border-t border-neutral-800 flex items-center justify-between">
                           <span className="font-black text-emerald-400 text-xs">
-                            {simPart.priceKgs.toLocaleString()} сом
+                            {somText(simPart.priceKgs)}
                           </span>
                           <span className="text-[10px] text-neutral-400 truncate max-w-[80px]">
                             {simPart.market}
@@ -759,7 +761,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                         <span>{[p.storeName || p.companyName, p.storeCity || p.city, p.condition].filter(Boolean).join(' · ')}</span>
                       </div>
                     </div>
-                    <div className={`text-sm font-black shrink-0 ${p.priceKgs < part.priceKgs ? 'text-emerald-400' : 'text-white'}`}>{p.priceKgs.toLocaleString('ru-RU')} сом</div>
+                    <div className={`text-sm font-black shrink-0 ${p.priceKgs < part.priceKgs ? 'text-emerald-400' : 'text-white'}`}>{somText(p.priceKgs)}</div>
                   </button>
                 ))}
               </div>
@@ -789,7 +791,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                       <img src={p.image} alt={p.title} loading="lazy" className="w-full h-full object-cover" />
                     </div>
                     <div className="font-bold text-xs text-white line-clamp-2 group-hover:text-amber-400">{p.title}</div>
-                    <div className="font-black text-emerald-400 text-xs mt-1">{p.priceKgs.toLocaleString()} сом</div>
+                    <div className="font-black text-emerald-400 text-xs mt-1">{somText(p.priceKgs)}</div>
                   </button>
                 ))}
               </div>

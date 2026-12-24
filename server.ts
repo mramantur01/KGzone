@@ -3978,6 +3978,206 @@ async function importCompanyRows(ctx: CompanyContext, actor: UserRecord, rows: a
   return { created, updated, errors, moderation: moderation.status, noPhoto };
 }
 
+// ==========================================
+// IMPORT FROM A SELLER'S PRICE-LIST LINK (Bazon CSV export). Site owner only.
+// The seller gave us the link and allowed using the parts, prices and photos.
+// One request handles a small batch (photos are copied to our own storage), so the
+// owner's browser calls it again and again until "done".
+// ==========================================
+const FEED_HOST = /^([\w-]+\.)?baz-on\.ru$/i;
+
+/** CSV text (";" separated, quotes, line breaks inside quotes) -> rows of cells */
+function parseCsvText(text: string, delim = ';'): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = '';
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); if (row.some((c) => c !== '')) rows.push(row); }
+  return rows;
+}
+
+const feedCache = new Map<string, { at: number; items: Record<string, string>[] }>();
+async function loadFeed(url: string) {
+  const hit = feedCache.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.items;
+  const r = await fetch(url, { headers: { 'User-Agent': 'KGzone-import' }, signal: AbortSignal.timeout(30_000) });
+  if (!r.ok) throw new Error(`Файл не открылся (ответ ${r.status})`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > 20_000_000) throw new Error('Файл слишком большой');
+  // Bazon files are in windows-1251 unless they start with a UTF-8 mark
+  const text = buf[0] === 0xef && buf[1] === 0xbb ? buf.toString('utf8').slice(1) : new TextDecoder('windows-1251').decode(buf);
+  const rows = parseCsvText(text);
+  const head = rows[0] || [];
+  const items = rows.slice(1).filter((x) => x.length === head.length).map((x) => Object.fromEntries(head.map((h, i) => [h.trim(), x[i]])));
+  if (!items.length || !('Наименование' in items[0])) throw new Error('Это не файл Bazon: нет колонки «Наименование»');
+  feedCache.set(url, { at: Date.now(), items });
+  return items;
+}
+
+const FEED_CATEGORIES: [RegExp, string][] = [
+  [/двигател|форсунк|топливн.* (рейка|насос)|дроссел|катушк|свеч|турбин|маховик|ремень грм|вал /i, 'Двигатель'],
+  [/акпп|мкпп|кпп|селектор|привод|раздаточ|сцеплен/i, 'Трансмиссия'],
+  [/амортизатор|рычаг|стойк|пружин|ступиц|подшипник|рулев|стабилизатор/i, 'Подвеска'],
+  [/тормоз|суппорт|abs|педаль/i, 'Тормозная система'],
+  [/фара|стоп-сигнал|фонарь|поворотник|птф|противотуман/i, 'Оптика'],
+  [/радиатор|вентилятор охлажд|бачок расширит|термостат|помпа|патрубок/i, 'Система охлаждения'],
+  [/печк|кондиционер|климат/i, 'Отопление и кондиционер'],
+  [/блок управления|магнитола|монитор|панель приборов|генератор|стартер|датчик|проводк|реле|аккумулятор/i, 'Электрика'],
+  [/сиденье|сиденья|консоль|торпедо|подлокотник|обшивк|руль|ремень безопасности|подушк|ковер|коврик|шлейф|набор инструментов/i, 'Салон'],
+  [/глушител|катализатор|выхлоп|резонатор/i, 'Выхлопная система'],
+  [/бампер|крыло|дверь|капот|крыша|порог|стойка кузова|стекло|зеркало|подкрылок|решетка|молдинг|багажник|лючок|форточка|ручка двери|замок|петля|подиум|кузов|рамка|трапеция/i, 'Кузов'],
+];
+const feedCategory = (name: string) => (FEED_CATEGORIES.find(([re]) => re.test(name)) || [, 'Кузов'])[1] as string;
+
+/** Copy one photo from the seller's server to our own storage (Vercel Blob). Returns '' on any problem. */
+async function copyFeedPhoto(src: string): Promise<string> {
+  let u: URL;
+  try { u = new URL(src); } catch { return ''; }
+  if (!FEED_HOST.test(u.hostname)) return '';
+  const key = 'feedphoto:' + createHash('sha1').update(u.pathname).digest('hex').slice(0, 20);
+  const known = await kvGet<string>(key);
+  if (known) return known;
+  // The seller's photo server answers fast over plain http; its https address hangs, so the link is used as given
+  const tryFetch = async (url: string, ms: number) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    if (!r.ok) throw new Error(String(r.status));
+    return Buffer.from(await r.arrayBuffer());
+  };
+  let bytes: Buffer;
+  try { bytes = await tryFetch(u.toString(), 10_000); } catch {
+    try { bytes = await tryFetch(u.toString(), 10_000); } catch { return ''; }
+  }
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const isPng = bytes.subarray(0, 4).toString('hex') === '89504e47';
+  const isWebp = bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+  if (!isJpeg && !isPng && !isWebp || bytes.length > 8_000_000) return '';
+  const ext = isPng ? 'png' : isWebp ? 'webp' : 'jpg';
+  const name = `parts/${randomUUID()}.${ext}`;
+  let url = '';
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    url = (await put(name, bytes, { access: 'public', contentType: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg' })).url;
+  } else if (!process.env.VERCEL) {
+    // Local test only: no cloud storage, keep the file next to the site
+    const dir = path.join(process.cwd(), fs.existsSync(path.join(process.cwd(), 'dist')) ? 'dist' : 'public', 'parts');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = `feed-${randomUUID()}.${ext}`;
+    fs.writeFileSync(path.join(dir, file), bytes);
+    url = `/parts/${file}`;
+  }
+  if (!url) return '';
+  try { await savePhotoHash(url, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch { /* the fingerprint is optional */ }
+  await kvSet(key, url);
+  return url;
+}
+
+const FEED_CONDITION: Record<string, string> = { 'БУ': 'Б/У с разбора', 'Б/У': 'Б/У с разбора', 'Контракт': 'Б/у (Контрактный)', 'Новый': 'Новый' };
+
+app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
+  let feed: URL | null = null;
+  try { feed = new URL(str(req.body?.feedUrl, 400)); } catch { /* checked below */ }
+  if (!feed || feed.protocol !== 'https:' || !FEED_HOST.test(feed.hostname)) return res.status(400).json({ success: false, error: 'Нужна ссылка на файл с baz-on.ru' });
+  const shopName = str(req.body?.shopName, 120);
+  const phone = normalizePhone(req.body?.phone);
+  const city = str(req.body?.city, 60) || 'Бишкек';
+  if (!shopName) return res.status(400).json({ success: false, error: 'Укажите название магазина' });
+  if (!phone) return res.status(400).json({ success: false, error: 'Укажите телефон магазина' });
+  const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
+  const limit = Math.min(15, Math.max(1, Math.floor(Number(req.body?.limit) || 8)));
+  const onlyCount = req.body?.dryRun === true;
+
+  let items: Record<string, string>[];
+  try { items = await loadFeed(feed.toString()); } catch (err: any) { return res.status(502).json({ success: false, error: err?.message || 'Не удалось открыть файл' }); }
+  if (onlyCount) return res.json({ success: true, total: items.length });
+
+  // The shop: a seller account made by the owner (the seller can take it over by phone later)
+  let seller = await userByPhone(phone);
+  let sellerCreated = false;
+  if (!seller) {
+    const now = new Date().toISOString();
+    seller = {
+      id: `usr-${randomUUID()}`, accountType: 'individual', name: shopName, phone, email: '', city,
+      passwordHash: await hashPassword(randomBytes(24).toString('hex')),
+      role: 'user', blocked: false, tokenVersion: 1, phoneVerified: false, createdAt: now, garage: [],
+      shop: sanitizeShop({ about: str(req.body?.about, 600), market: str(req.body?.market, 80), address: str(req.body?.address, 160) }),
+    } as UserRecord;
+    await insertRecord('users', seller);
+    sellerCreated = true;
+  }
+
+  // Brand spelling: the most common one in the file wins (KIA / Kia -> Kia)
+  const spell = new Map<string, Map<string, number>>();
+  for (const x of items) { const b = (x['Марка'] || '').trim(); if (b) { const m = spell.get(b.toLowerCase()) || new Map(); m.set(b, (m.get(b) || 0) + 1); spell.set(b.toLowerCase(), m); } }
+  const brandOf = (b: string) => { const m = spell.get(b.trim().toLowerCase()); return m ? [...m.entries()].sort((a, c) => c[1] - a[1])[0][0] : b.trim(); };
+
+  const existing = (await listRecords<any>('parts')).filter((p) => p.ownerId === seller!.id);
+  const bySku = new Map<string, any>(existing.filter((p) => p.sku).map((p) => [p.sku, p]));
+  const batch = items.slice(offset, offset + limit);
+  let created = 0, updated = 0, photos = 0, photoFails = 0;
+  const errors: { row: number; error: string }[] = [];
+
+  for (let i = 0; i < batch.length; i++) {
+    const x = batch[i];
+    const sku = `bz-${str(x['Артикул'], 50)}`;
+    const prev = bySku.get(sku);
+    try {
+      let images: string[] = prev?.images || [];
+      if (!images.length) {
+        const urls = (x['Фото'] || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+        const copied: string[] = [];
+        for (let k = 0; k < urls.length; k += 8) {
+          const got = await Promise.all(urls.slice(k, k + 8).map((s) => copyFeedPhoto(s).catch(() => '')));
+          for (const g of got) { if (g) copied.push(g); else photoFails++; }
+        }
+        images = copied; photos += copied.length;
+      }
+      const brand = brandOf(x['Марка'] || '');
+      const model = (x['Модель'] || '').trim();
+      const side = /^лев/i.test(x['Лев/Прав'] || '') ? 'left' : /^прав/i.test(x['Лев/Прав'] || '') ? 'right' : undefined;
+      const axle = /^перед/i.test(x['Перед/Зад'] || '') ? 'front' : /^зад/i.test(x['Перед/Зад'] || '') ? 'rear' : undefined;
+      const name = (x['Наименование'] || '').trim();
+      const title = [name, axle === 'front' ? 'передний' : axle === 'rear' ? 'задний' : '', side === 'left' ? 'левый' : side === 'right' ? 'правый' : '', brand, model, (x['Год'] || '').trim()]
+        .filter(Boolean).join(' ');
+      const note = (x['Комментарий'] || '').replace(/\\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      const engine = (x['Двигатель'] || '').trim();
+      const part: any = sanitizePart({
+        title, category: feedCategory(name), brand, model, generation: (x['Год'] || '').trim(), bodyCode: (x['Кузов'] || '').trim(),
+        partNumber: (x['Номер'] || '').trim(), priceKgs: Math.round(Number(String(x['Цена'] || '0').replace(/\s/g, '').replace(',', '.')) || 0),
+        condition: FEED_CONDITION[(x['Новый/БУ'] || '').trim()] || 'Б/У с разбора',
+        stockCount: /налич/i.test(x['Статус'] || '') ? 1 : 0,
+        images, sku, side, axle, manufacturer: (x['Производитель'] || '').trim(),
+        description: [engine ? `Двигатель: ${engine}` : '', (x['Цвет'] || '').trim() ? `Цвет: ${(x['Цвет'] || '').trim()}` : '', note].filter(Boolean).join('\n'),
+        sellerType: 'individual', storeName: shopName, market: str(req.body?.market, 80) || shopName, storeCity: city, city, sellerPhone: `+${phone}`, sellerWhatsapp: phone,
+      });
+      // Price 0 is allowed here: it is shown as "Цена по запросу". The OEM number may be empty.
+      if (!part.title || !part.brand) { errors.push({ row: offset + i + 2, error: 'Нет названия или марки' }); continue; }
+      const now = new Date().toISOString();
+      if (prev) {
+        await updateRecord('parts', prev.id, { ...part, ownerId: seller.id, views: prev.views, updatedAt: now, moderation: keepOrPublish(prev), importedFrom: 'bazon' });
+        updated++;
+      } else {
+        await insertRecord('parts', { id: `part-${randomUUID()}`, ...part, ownerId: seller.id, createdAt: now, moderation: autoPublished(), importedFrom: 'bazon' });
+        created++;
+      }
+    } catch (err: any) {
+      errors.push({ row: offset + i + 2, error: String(err?.message || err).slice(0, 120) });
+    }
+  }
+  const next = offset + batch.length < items.length ? offset + batch.length : null;
+  if (next === null) await audit((req as any).actor, 'import-feed', seller.id, { total: items.length, shop: shopName });
+  res.json({ success: true, sellerId: seller.id, sellerCreated, total: items.length, offset, next, created, updated, photos, photoFails, errors });
+}));
+
 const csvCell = (v: unknown) => {
   const s = Array.isArray(v) ? v.join(', ') : v === undefined || v === null ? '' : String(v);
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -4571,7 +4771,7 @@ const jsonLd = (data: unknown) => `<script type="application/ld+json">${JSON.str
 const absUrl = (p: string) => (p.startsWith('http') ? p : `${SITE_URL}${p}`);
 const partUrl = (p: any) => `/zapchast/${encodeURIComponent(p.id)}/${seoSlugify(p.title)}`;
 const carUrl = (c: any) => `/avto/${encodeURIComponent(c.id)}/${seoSlugify(c.title)}`;
-const fmtKgs = (n: number) => `${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} сом`;
+const fmtKgs = (n: number) => (Number(n) > 0 ? `${n.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} сом` : 'Цена по запросу');
 
 const partInSeoCategory = (p: any, cat: (typeof SEO_CATEGORIES)[number]) => {
   const text = `${p.category} ${p.subcategory || ''} ${p.title}`.toLowerCase();
@@ -4842,10 +5042,10 @@ async function seoPageFor(pathname: string): Promise<SeoPage | null> {
     const seller = part.storeName || part.companyName || 'Частный продавец';
     return {
       title: `${part.title} — ${fmtKgs(part.priceKgs)} | KGzone`,
-      description: `${part.title}. OEM ${part.partNumber}. ${part.condition}. Для ${fits}. Цена ${fmtKgs(part.priceKgs)}${part.storeCity ? `, ${part.storeCity}` : ''}.`.slice(0, 300),
+      description: `${part.title}. ${part.partNumber ? `OEM ${part.partNumber}. ` : ''}${part.condition}. Для ${fits}. ${part.priceKgs > 0 ? `Цена ${fmtKgs(part.priceKgs)}` : 'Цена по запросу'}${part.storeCity ? `, ${part.storeCity}` : ''}.`.slice(0, 300),
       path: partUrl(part),
       image: part.image,
-      body: `${crumbsHtml(crumbs)}<h1>${esc(part.title)}</h1>${part.image ? `<img src="${esc(part.image)}" alt="${esc(part.title)}" style="max-width:100%;width:480px;border-radius:12px">` : ''}<p><b>Цена:</b> ${esc(fmtKgs(part.priceKgs))}</p><p><b>OEM:</b> ${esc(part.partNumber)}${part.crossNumbers?.length ? ` · <b>Кросс-номера:</b> ${esc(part.crossNumbers.join(', '))}` : ''}</p><p><b>Состояние:</b> ${esc(part.condition)} · <b>Подходит:</b> ${esc(fits || 'Не указано')}</p><p><b>Продавец:</b> ${esc(seller)}${part.storeCity ? `, ${esc(part.storeCity)}` : ''}</p>${part.description ? `<p>${esc(part.description)}</p>` : ''}`,
+      body: `${crumbsHtml(crumbs)}<h1>${esc(part.title)}</h1>${part.image ? `<img src="${esc(part.image)}" alt="${esc(part.title)}" style="max-width:100%;width:480px;border-radius:12px">` : ''}<p><b>Цена:</b> ${esc(fmtKgs(part.priceKgs))}</p>${part.partNumber ? `<p><b>OEM:</b> ${esc(part.partNumber)}` : '<p>'}${part.crossNumbers?.length ? ` · <b>Кросс-номера:</b> ${esc(part.crossNumbers.join(', '))}` : ''}</p><p><b>Состояние:</b> ${esc(part.condition)} · <b>Подходит:</b> ${esc(fits || 'Не указано')}</p><p><b>Продавец:</b> ${esc(seller)}${part.storeCity ? `, ${esc(part.storeCity)}` : ''}</p>${part.description ? `<p>${esc(part.description)}</p>` : ''}`,
       structured: [
         breadcrumbs(crumbs),
         {
@@ -4860,8 +5060,8 @@ async function seoPageFor(pathname: string): Promise<SeoPage | null> {
           offers: {
             '@type': 'Offer',
             url: absUrl(partUrl(part)),
-            price: part.priceKgs,
-            priceCurrency: 'KGS',
+            // "Price on request" parts have no price in the search-engine data (a 0 price would be an error)
+            ...(part.priceKgs > 0 ? { price: part.priceKgs, priceCurrency: 'KGS' } : {}),
             availability: part.stockCount > 0 ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
             itemCondition: conditionSchema(part.condition),
             seller: { '@type': part.sellerType === 'legal' ? 'Organization' : 'Person', name: seller },

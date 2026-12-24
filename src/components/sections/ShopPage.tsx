@@ -1,3 +1,4 @@
+import { somText } from '../../utils/money';
 import { copyText } from '../../utils/copyText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapPin, Clock, Phone, Search, Star, Share2, Loader2, Store, Navigation } from 'lucide-react';
@@ -195,7 +196,7 @@ export const ShopPage: React.FC<{ sellerId: string; onOpenPart: (part: AutoPartI
                 <div className="p-2.5">
                   <div className="text-sm font-bold text-[#1d6fb8] line-clamp-2" data-no-i18n>{p.title}</div>
                   <div className="text-[11px] text-slate-500 truncate" data-no-i18n>{[p.partNumber && `OEM ${p.partNumber}`, [p.brand, p.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</div>
-                  <div className="mt-1 font-black text-slate-900">{p.priceKgs.toLocaleString('ru-RU')} сом</div>
+                  <div className="mt-1 font-black text-slate-900">{somText(p.priceKgs)}</div>
                 </div>
               </button>
             ))}
@@ -227,7 +228,7 @@ export const ShopPage: React.FC<{ sellerId: string; onOpenPart: (part: AutoPartI
                   <div className="text-sm font-bold text-slate-600 line-clamp-2" data-no-i18n>{p.title}</div>
                   <div className="text-[11px] text-slate-500 truncate" data-no-i18n>{[p.partNumber && `OEM ${p.partNumber}`, [p.brand, p.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</div>
                   <div className="mt-1 flex items-baseline justify-between gap-1">
-                    <span className="font-black text-slate-400">{p.priceKgs.toLocaleString('ru-RU')} сом</span>
+                    <span className="font-black text-slate-400">{somText(p.priceKgs)}</span>
                     {p.at && <span className="text-[10px] text-slate-400">{new Date(p.at).toLocaleDateString('ru-RU')}</span>}
                   </div>
                 </div>

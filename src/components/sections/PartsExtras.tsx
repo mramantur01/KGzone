@@ -1,3 +1,4 @@
+import { somText } from '../../utils/money';
 import React, { useEffect, useState } from 'react';
 import { Percent, Star, Trophy, Store, MapPin } from 'lucide-react';
 import type { AutoPartItem } from '../../types/car';
@@ -31,7 +32,7 @@ export const DealsStrip: React.FC<{ parts: AutoPartItem[]; isKg: boolean; onOpen
             </div>
             <div className="p-2.5">
               <div className="text-xs font-bold text-white line-clamp-2 min-h-[2rem]" data-no-i18n>{p.title}</div>
-              <div className="mt-1 text-sm font-black text-emerald-400">{p.priceKgs.toLocaleString('ru-RU')} сом</div>
+              <div className="mt-1 text-sm font-black text-emerald-400">{somText(p.priceKgs)}</div>
               <div className="text-[11px] text-neutral-500 line-through">{(p.oldPriceKgs || 0).toLocaleString('ru-RU')} сом</div>
               {p.saleUntil && <div className="mt-0.5 text-[10px] text-amber-300 font-bold">{isKg ? `${dateRu(p.saleUntil)} чейин` : `до ${dateRu(p.saleUntil)}`}</div>}
             </div>
