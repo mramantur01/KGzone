@@ -1,4 +1,5 @@
 import { siteWhatsApp } from '../../config/site';
+import { AI_CONSULTANT_ON } from '../../utils/features';
 import React, { useState } from 'react';
 import { HelpCircle, Search, ChevronDown, ChevronUp, MessageCircle, Bot, Sparkles } from 'lucide-react';
 import { FAQ_DATA } from '../../data/workshopData';
@@ -149,9 +150,13 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ language, onOpenConsulta
                 {isKg ? 'Сурооңузга жооп таппадыңызбы?' : 'Не нашли ответ на свой вопрос?'}
               </h3>
               <p className="text-xs text-slate-300">
-                {isKg 
-                  ? 'Биздин виртуалдык AI-консультант же WhatsApp колдоо кызматы 24/7 жооп берүүгө даяр'
-                  : 'Задайте вопрос нашему AI-автоэксперту или напишите дежурному диспетчеру в WhatsApp.'}
+                {AI_CONSULTANT_ON
+                  ? (isKg
+                    ? 'Биздин виртуалдык AI-консультант же WhatsApp колдоо кызматы 24/7 жооп берүүгө даяр'
+                    : 'Задайте вопрос нашему AI-автоэксперту или напишите дежурному диспетчеру в WhatsApp.')
+                  : (isKg
+                    ? 'WhatsApp аркылуу кезмет диспетчерине жазыңыз'
+                    : 'Напишите дежурному диспетчеру в WhatsApp.')}
               </p>
             </div>
           </div>

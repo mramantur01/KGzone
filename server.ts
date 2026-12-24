@@ -4,11 +4,12 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { timingSafeEqual, randomUUID, randomBytes, createHmac, scrypt } from 'crypto';
-import { put } from '@vercel/blob';
+import { storePhoto, photoStoreReady } from './photoStore.ts';
 import { GoogleGenAI } from '@google/genai';
 import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
 import { createECDH, createHash } from 'crypto';
+import { shrinkPhoto } from './shrinkPhoto.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2081,7 +2082,7 @@ app.delete('/api/admin/parts/:id', requirePerm('listings'), asyncRoute(async (re
 const uploadHits = new Map<string, number[]>(); // per-instance rate limit: 40 photos / 10 min / IP
 
 app.post('/api/upload', asyncRoute(async (req: Request, res: Response) => {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!photoStoreReady()) {
     return res.status(503).json({ success: false, error: 'Загрузка фото пока не настроена' });
   }
   const ip = (req.get('x-forwarded-for') || req.ip || 'unknown').split(',')[0].trim();
@@ -2103,10 +2104,10 @@ app.post('/api/upload', asyncRoute(async (req: Request, res: Response) => {
   uploadHits.set(ip, recent);
   const ext = isPng ? 'png' : isWebp ? 'webp' : 'jpg';
   const folder = req.body?.kind === 'car' ? 'cars' : 'parts';
-  const blob = await put(`${folder}/${randomUUID()}.${ext}`, bytes, { access: 'public', contentType: m[1] });
+  const photoUrl = await storePhoto(`${folder}/${randomUUID()}.${ext}`, bytes, m[1]);
   // Fingerprint of the picture: the same photo uploaded again by another seller is noticed later
-  try { await savePhotoHash(blob.url, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch (err) { console.warn('[Photo] hash failed:', err); }
-  res.status(201).json({ success: true, url: blob.url });
+  try { await savePhotoHash(photoUrl, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch (err) { console.warn('[Photo] hash failed:', err); }
+  res.status(201).json({ success: true, url: photoUrl });
 }));
 
 // ==========================================
@@ -4065,8 +4066,8 @@ async function copyFeedPhoto(src: string): Promise<string> {
   const ext = isPng ? 'png' : isWebp ? 'webp' : 'jpg';
   const name = `parts/${randomUUID()}.${ext}`;
   let url = '';
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
-    url = (await put(name, bytes, { access: 'public', contentType: isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg' })).url;
+  if (photoStoreReady()) {
+    url = await storePhoto(name, bytes, isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg');
   } else if (!process.env.VERCEL) {
     // Local test only: no cloud storage, keep the file next to the site
     const dir = path.join(process.cwd(), fs.existsSync(path.join(process.cwd(), 'dist')) ? 'dist' : 'public', 'parts');
@@ -5858,15 +5859,16 @@ function parseBotPart(caption: string) {
 async function botPhoto(fileId: string): Promise<string | null> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const file = await tgCall('getFile', { file_id: fileId });
-  if (!token || !file?.result?.file_path || !process.env.BLOB_READ_WRITE_TOKEN) return null;
+  if (!token || !file?.result?.file_path || !photoStoreReady()) return null;
   try {
     const apiBase = (process.env.KGZ_TEST_CODES === '1' && !process.env.VERCEL && process.env.TELEGRAM_API_BASE) || 'https://api.telegram.org';
     const r = await fetch(`${apiBase}/file/bot${token}/${file.result.file_path}`, { signal: AbortSignal.timeout(8000) });
-    const bytes = Buffer.from(await r.arrayBuffer());
-    if (!r.ok || bytes.length > 5_000_000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
-    const blob = await put(`parts/${randomUUID()}.jpg`, bytes, { access: 'public', contentType: 'image/jpeg' });
-    try { await savePhotoHash(blob.url, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch { /* the check is optional */ }
-    return blob.url;
+    const raw = Buffer.from(await r.arrayBuffer());
+    if (!r.ok || raw.length > 5_000_000 || raw[0] !== 0xff || raw[1] !== 0xd8) return null;
+    const bytes = await shrinkPhoto(raw); // same size rules as photos added on the site
+    const photoUrl = await storePhoto(`parts/${randomUUID()}.jpg`, bytes, 'image/jpeg');
+    try { await savePhotoHash(photoUrl, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch { /* the check is optional */ }
+    return photoUrl;
   } catch (err) {
     console.warn('[Telegram] photo failed:', err);
     return null;

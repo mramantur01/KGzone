@@ -4,6 +4,7 @@
  */
 
 import { placeMatches } from './data/regions';
+import { AI_CONSULTANT_ON } from './utils/features';
 import { isDemoCabinet, exitDemoCabinet, demoCabinetMode } from './api/demo';
 import React, { useState, useMemo, lazy, Suspense } from 'react';
 import {
@@ -1006,7 +1007,7 @@ export default function App() {
       )}
 
       {/* Интеллектуальный AI Автоэксперт / Чат-бот портала */}
-      {chatReady && (
+      {AI_CONSULTANT_ON && chatReady && (
         <Suspense fallback={null}>
       <AIConsultantChatbot
         language={language}

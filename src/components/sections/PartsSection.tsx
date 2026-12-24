@@ -217,6 +217,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   const [catalogProvider, setCatalogProvider] = useState('');
   const [catalogGroups, setCatalogGroups] = useState(true);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const moreRef = React.useRef<HTMLDivElement>(null);
   const favoriteIds = usePartFavorites();
   const [selectedPartForDetail, setSelectedPartForDetail] = useState<AutoPartItem | null>(null);
   const [pendingPartId, setPendingPartId] = useState<string | undefined>(route?.partId);
@@ -787,6 +788,21 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   // Back to the first page whenever the result set changes
   React.useEffect(() => setVisibleCount(PAGE_SIZE), [filteredParts.length, sortBy]);
   const shownParts = filteredParts.slice(0, visibleCount);
+  // The list grows by itself: the next parts appear shortly before the buyer reaches the bottom
+  // Without this the browser keeps the bottom of the page in view after new parts appear and loads them all at once
+  React.useEffect(() => {
+    document.documentElement.style.overflowAnchor = 'none';
+    return () => { document.documentElement.style.overflowAnchor = ''; };
+  }, []);
+  React.useEffect(() => {
+    const el = moreRef.current;
+    if (!el) return;
+    const watcher = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { watcher.disconnect(); setVisibleCount((n) => n + PAGE_SIZE); }
+    }, { rootMargin: '800px' });
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [visibleCount, filteredParts.length]);
 
   const handleVinSearch = async () => {
     setVinError(null);
@@ -1597,7 +1613,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             ) : viewMode === 'grid' ? (
               
               /* 1. GRID VIEW */
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+              <div id="parts-results" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                 {withFeedAds(shownParts, 9).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} />;
                   const isCopied = copiedPartNumber === part.partNumber;
@@ -1828,7 +1844,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             ) : (
 
               /* 2. DROM-STYLE ROWS VIEW (Compact, scan-friendly rows) */
-              <div className="space-y-3">
+              <div id="parts-results" className="space-y-3">
                 {withFeedAds(shownParts, 8).map((part) => {
                   if (isFeedAd(part)) return <FeedAdCard key={`ad-${part.feedAd}`} n={part.feedAd} rows />;
 
@@ -1931,14 +1947,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
             )}
 
             {filteredParts.length > visibleCount && (
-              <div className="mt-6 text-center">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                  className="px-6 py-3 rounded-2xl bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-bold cursor-pointer"
-                >
-                  {isKg ? "Дагы көрсөтүү" : "Показать ещё"} ({filteredParts.length - visibleCount})
-                </button>
+              <div ref={moreRef} className="py-6 text-center text-sm font-bold text-neutral-400">
+                {isKg ? 'Жүктөлүүдө…' : 'Загружаем ещё…'}
               </div>
             )}
 
