@@ -2,11 +2,16 @@ import { put } from '@vercel/blob';
 import { AwsClient } from 'aws4fetch';
 
 // Photo storage. Cloudflare R2 when its keys are set, otherwise Vercel Blob (the old way).
+// The R2 bucket stays private: buyers get the photos through our own address /photo/… (see server.ts).
 const r2 = () => {
-  const { R2_ACCOUNT_ID: acc, R2_ACCESS_KEY_ID: id, R2_SECRET_ACCESS_KEY: secret, R2_BUCKET: bucket, R2_PUBLIC_URL: pub } = process.env;
-  if (!acc || !id || !secret || !bucket || !pub) return null;
-  return { acc, id, secret, bucket, pub: pub.replace(/\/+$/, '') };
+  const { R2_ACCOUNT_ID: acc, R2_ACCESS_KEY_ID: id, R2_SECRET_ACCESS_KEY: secret, R2_BUCKET: bucket } = process.env;
+  if (!acc || !id || !secret || !bucket) return null;
+  const base = `${process.env.R2_ENDPOINT || `https://${acc}.r2.cloudflarestorage.com`}/${bucket}`;
+  return { base, client: new AwsClient({ accessKeyId: id, secretAccessKey: secret, service: 's3', region: 'auto' }) };
 };
+
+// Address the photos are shown at. R2_PUBLIC_URL is only needed if the photos get their own domain later.
+const publicBase = () => (process.env.R2_PUBLIC_URL || `${process.env.SITE_URL || 'https://kgzone.kg'}/photo`).replace(/\/+$/, '');
 
 export const photoStoreReady = () => !!r2() || !!process.env.BLOB_READ_WRITE_TOKEN;
 
@@ -14,13 +19,18 @@ export const photoStoreReady = () => !!r2() || !!process.env.BLOB_READ_WRITE_TOK
 export async function storePhoto(name: string, bytes: Buffer, contentType: string): Promise<string> {
   const c = r2();
   if (!c) return (await put(name, bytes, { access: 'public', contentType })).url;
-  const client = new AwsClient({ accessKeyId: c.id, secretAccessKey: c.secret, service: 's3', region: 'auto' });
-  const res = await client.fetch(`${process.env.R2_ENDPOINT || `https://${c.acc}.r2.cloudflarestorage.com`}/${c.bucket}/${name}`, {
+  const res = await c.client.fetch(`${c.base}/${name}`, {
     method: 'PUT',
     body: new Uint8Array(bytes),
-    headers: { 'content-type': contentType, 'cache-control': 'public, max-age=31536000, immutable' },
+    headers: { 'content-type': contentType },
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`R2 upload failed: ${res.status}`);
-  return `${c.pub}/${name}`;
+  return `${publicBase()}/${name}`;
+}
+
+/** Reads a photo back from R2 (null when R2 is not set up) */
+export async function fetchPhoto(name: string): Promise<Response | null> {
+  const c = r2();
+  return c ? c.client.fetch(`${c.base}/${name}`, { signal: AbortSignal.timeout(10_000) }) : null;
 }

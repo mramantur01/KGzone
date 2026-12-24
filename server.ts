@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { timingSafeEqual, randomUUID, randomBytes, createHmac, scrypt } from 'crypto';
-import { storePhoto, photoStoreReady } from './photoStore.ts';
+import { storePhoto, photoStoreReady, fetchPhoto } from './photoStore.ts';
 import { GoogleGenAI } from '@google/genai';
 import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
@@ -4091,6 +4091,19 @@ const proxyPhotoUrl = (src: string) => {
     return m && !m[1].includes('..') ? `${SITE_URL}/api/feed-img?p=${encodeURIComponent(m[1])}` : '';
   } catch { return ''; }
 };
+// Photos kept in the private R2 bucket. A file never changes once saved, so the CDN keeps it for a year
+// and R2 and our server are asked only once.
+app.get('/photo/:folder/:file', asyncRoute(async (req: Request, res: Response) => {
+  const { folder, file } = req.params;
+  const ext = /^[\w-]{8,80}\.(jpg|png|webp)$/.exec(file)?.[1];
+  if (!ext || (folder !== 'parts' && folder !== 'cars')) return res.status(404).end();
+  const photo = await fetchPhoto(`${folder}/${file}`);
+  if (!photo?.ok) return res.status(photo && photo.status !== 404 ? 502 : 404).end();
+  res.setHeader('Content-Type', ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+  res.send(Buffer.from(await photo.arrayBuffer()));
+}));
+
 app.get('/api/feed-img', asyncRoute(async (req: Request, res: Response) => {
   const p = String(req.query.p || '');
   if (!/^[\w\/.-]{3,200}\.(?:jpe?g|png|webp)$/i.test(p) || p.includes('..')) return res.status(400).end();
@@ -5199,7 +5212,7 @@ app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
 
 app.get('/robots.txt', (_req: Request, res: Response) => {
   res.type('text/plain').send(
-    ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /kabinet', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n')
+    ['User-agent: *', 'Allow: /', 'Allow: /api/feed-img', 'Disallow: /api/', 'Disallow: /kabinet', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n')
   );
 });
 
