@@ -12,6 +12,7 @@ export async function shrinkPhoto(bytes: Buffer): Promise<Buffer> {
     if (!big && bytes.length < 400_000) return bytes;
     const out = await img
       .resize({ width: PHOTO_MAX_SIDE, height: PHOTO_MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' }) // see-through parts of a PNG become white, not black
       .jpeg({ quality: 82, mozjpeg: true })
       .toBuffer();
     return out.length < bytes.length ? out : bytes;

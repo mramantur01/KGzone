@@ -9,7 +9,6 @@ import { GoogleGenAI } from '@google/genai';
 import { Redis } from '@upstash/redis';
 import webpush from 'web-push';
 import { createECDH, createHash } from 'crypto';
-import { shrinkPhoto } from './shrinkPhoto.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -5917,9 +5916,8 @@ async function botPhoto(fileId: string): Promise<string | null> {
     const r = await fetch(`${apiBase}/file/bot${token}/${file.result.file_path}`, { signal: AbortSignal.timeout(8000) });
     const raw = Buffer.from(await r.arrayBuffer());
     if (!r.ok || raw.length > 5_000_000 || raw[0] !== 0xff || raw[1] !== 0xd8) return null;
-    const bytes = await shrinkPhoto(raw); // same size rules as photos added on the site
-    const photoUrl = await storePhoto(`parts/${randomUUID()}.jpg`, bytes, 'image/jpeg');
-    try { await savePhotoHash(photoUrl, createHash('sha256').update(bytes).digest('hex').slice(0, 32)); } catch { /* the check is optional */ }
+    const photoUrl = await storePhoto(`parts/${randomUUID()}.jpg`, raw, 'image/jpeg'); // made lighter on the way in
+    try { await savePhotoHash(photoUrl, createHash('sha256').update(raw).digest('hex').slice(0, 32)); } catch { /* the check is optional */ }
     return photoUrl;
   } catch (err) {
     console.warn('[Telegram] photo failed:', err);

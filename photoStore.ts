@@ -1,5 +1,6 @@
 import { put } from '@vercel/blob';
 import { AwsClient } from 'aws4fetch';
+import { shrinkPhoto } from './shrinkPhoto.ts';
 
 // Photo storage. Cloudflare R2 when its keys are set, otherwise Vercel Blob (the old way).
 // The R2 bucket stays private: buyers get the photos through our own address /photo/… (see server.ts).
@@ -16,8 +17,13 @@ const publicBase = () => (process.env.R2_PUBLIC_URL || `${process.env.SITE_URL |
 export const r2Ready = () => !!r2();
 export const photoStoreReady = () => !!r2() || !!process.env.BLOB_READ_WRITE_TOKEN;
 
-/** Saves one photo and returns its public https address. `name` looks like parts/<uuid>.jpg */
+/** Saves one photo and returns its public https address. `name` looks like parts/<uuid>.jpg.
+ *  Every photo passes here, so heavy or oversized ones are made lighter automatically. */
 export async function storePhoto(name: string, bytes: Buffer, contentType: string): Promise<string> {
+  const light = await shrinkPhoto(bytes);
+  if (light !== bytes) { // a shrunk photo is always JPEG
+    bytes = light; contentType = 'image/jpeg'; name = name.replace(/\.(png|webp)$/, '.jpg');
+  }
   const c = r2();
   if (!c) return (await put(name, bytes, { access: 'public', contentType })).url;
   const res = await c.client.fetch(`${c.base}/${name}`, {

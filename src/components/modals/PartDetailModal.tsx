@@ -99,6 +99,51 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
   const [isPhoneRevealed, setIsPhoneRevealed] = useState<boolean>(false);
   const viewsCount = part.views || 0;
 
+  // Leafing through the photos: arrows on screen, arrow keys and a finger swipe
+  const photoCount = galleryImages.length;
+  const stepPhoto = (step: number) => setSelectedImageIdx((i) => (i + step + photoCount) % photoCount);
+  const touchStartX = React.useRef(0);
+  const swipeHandlers = {
+    onTouchStart: (e: React.TouchEvent) => { e.stopPropagation(); touchStartX.current = e.touches[0].clientX; },
+    onTouchEnd: (e: React.TouchEvent) => {
+      e.stopPropagation();
+      const dx = e.changedTouches[0].clientX - touchStartX.current;
+      if (photoCount > 1 && Math.abs(dx) > 40) stepPhoto(dx < 0 ? 1 : -1);
+    },
+  };
+  useEffect(() => {
+    if (photoCount < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName)) return;
+      if (e.key === 'ArrowLeft') stepPhoto(-1);
+      if (e.key === 'ArrowRight') stepPhoto(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [photoCount]);
+  // Fixed dark colours: the arrows stay visible on any photo and in the light theme
+  const arrowStyle: React.CSSProperties = { background: 'rgba(0,0,0,0.6)', color: '#fff' };
+  // The counter sits in a corner that is free: the big view has its close button on the right
+  const photoArrows = (corner: 'left-3 top-3' | 'right-3 top-3' | 'left-5 top-7') => photoCount > 1 && (
+    <>
+      {([-1, 1] as const).map((step) => (
+        <button
+          key={step}
+          type="button"
+          aria-label={step < 0 ? 'Предыдущее фото' : 'Следующее фото'}
+          onClick={(e) => { e.stopPropagation(); stepPhoto(step); }}
+          style={arrowStyle}
+          className={`absolute top-1/2 -translate-y-1/2 ${step < 0 ? 'left-3' : 'right-3'} z-10 w-11 h-11 rounded-full flex items-center justify-center text-3xl leading-none pb-1 cursor-pointer`}
+        >
+          {step < 0 ? '‹' : '›'}
+        </button>
+      ))}
+      <span style={arrowStyle} className={`absolute ${corner} z-10 px-2.5 py-1 rounded-full text-xs font-bold`} data-no-i18n>
+        {selectedImageIdx + 1} / {photoCount}
+      </span>
+    </>
+  );
+
   useEffect(() => {
     recordView({ kind: 'part', id: part.id, title: part.title, image: part.image, price: somText(part.priceKgs) });
     setSelectedImageIdx(0);
@@ -251,7 +296,7 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
             <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 space-y-3">
               
               {/* MEDIA DISPLAY CONTAINER */}
-                <div className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 aspect-4/3 group">
+                <div {...swipeHandlers} data-no-swipe className="relative rounded-2xl overflow-hidden bg-neutral-900 border border-neutral-800 aspect-4/3 group">
                   <img
                     src={galleryImages[selectedImageIdx] || part.image}
                     alt={part.title}
@@ -264,6 +309,8 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                     <span>{part.stockStatus} ({part.stockCount} шт.)</span>
                   </div>
+
+                  {photoArrows('right-3 top-3')}
 
                   {/* Zoom Hint Button */}
                   <button
@@ -821,11 +868,13 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
       {isZoomed && (
         <div
           onClick={() => setIsZoomed(false)}
+          {...swipeHandlers}
           className="fixed inset-0 z-60 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out"
         >
           <button
             onClick={() => setIsZoomed(false)}
-            className="absolute top-5 right-5 p-3 rounded-full bg-neutral-800 text-white hover:bg-neutral-700"
+            style={arrowStyle}
+            className="absolute top-5 right-5 z-20 p-3 rounded-full cursor-pointer"
           >
             <X size={24} />
           </button>
@@ -834,7 +883,8 @@ const PartDetailWindow: React.FC<PartDetailModalProps> = ({
             alt={part.title}
             className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl"
           />
-          <div className="absolute bottom-5 bg-neutral-900/90 text-white px-4 py-2 rounded-xl text-xs border border-neutral-700">
+          {photoArrows('left-5 top-7')}
+          <div style={arrowStyle} className="absolute bottom-5 px-4 py-2 rounded-xl text-xs max-w-[90vw] text-center">
             {part.title} • {isKg ? 'Жабуу үчүн каалаган жерди басыңыз' : 'Нажмите в любое место, чтобы закрыть'}
           </div>
         </div>
