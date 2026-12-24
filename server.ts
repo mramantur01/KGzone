@@ -4123,6 +4123,9 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
   const limit = Math.min(15, Math.max(1, Math.floor(Number(req.body?.limit) || 8)));
   const onlyCount = req.body?.dryRun === true;
   const proxyPhotos = req.body?.photoMode === 'proxy';
+  // Where the shop is (shown on every part). When a re-run does not send them, the saved ones stay.
+  const storeLocation = str(req.body?.storeLocation, 160);
+  const directionsGuide = str(req.body?.directionsGuide, 300);
 
   let items: Record<string, string>[];
   try { items = await loadFeed(feed.toString()); } catch (err: any) { return res.status(502).json({ success: false, error: err?.message || 'Не удалось открыть файл' }); }
@@ -4188,7 +4191,8 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
         stockCount: /налич/i.test(x['Статус'] || '') ? 1 : 0,
         images, sku, side, axle, manufacturer: (x['Производитель'] || '').trim(),
         description: [engine ? `Двигатель: ${engine}` : '', (x['Цвет'] || '').trim() ? `Цвет: ${(x['Цвет'] || '').trim()}` : '', note].filter(Boolean).join('\n'),
-        sellerType: 'individual', storeName: shopName, market: str(req.body?.market, 80) || shopName, storeCity: city, city, sellerPhone: `+${phone}`, sellerWhatsapp: phone,
+        sellerType: 'individual', storeName: shopName, market: str(req.body?.market, 80) || shopName,
+        storeLocation: storeLocation || prev?.storeLocation, directionsGuide: directionsGuide || prev?.directionsGuide, storeCity: city, city, sellerPhone: `+${phone}`, sellerWhatsapp: phone,
       });
       // Price 0 is allowed here: it is shown as "Цена по запросу". The OEM number may be empty.
       if (!part.title || !part.brand) { errors.push({ row: offset + i + 2, error: 'Нет названия или марки' }); continue; }
