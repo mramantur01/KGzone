@@ -4081,6 +4081,33 @@ async function copyFeedPhoto(src: string): Promise<string> {
   return url;
 }
 
+// Photos shown through our own address: the seller's photo server is read on demand and cached by the CDN for a year.
+const FEED_PHOTO_BASE = 'http://export-content.baz-on.ru/pub/c5164/';
+const proxyPhotoUrl = (src: string) => {
+  try {
+    const u = new URL(src);
+    const m = u.hostname === 'export-content.baz-on.ru' && u.pathname.match(/^\/pub\/c5164\/([\w\/.-]{3,200}\.(?:jpe?g|png|webp))$/i);
+    return m && !m[1].includes('..') ? `${SITE_URL}/api/feed-img?p=${encodeURIComponent(m[1])}` : '';
+  } catch { return ''; }
+};
+app.get('/api/feed-img', asyncRoute(async (req: Request, res: Response) => {
+  const p = String(req.query.p || '');
+  if (!/^[\w\/.-]{3,200}\.(?:jpe?g|png|webp)$/i.test(p) || p.includes('..')) return res.status(400).end();
+  let bytes: Buffer;
+  try {
+    const r = await fetch(FEED_PHOTO_BASE + p, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return res.status(404).end();
+    bytes = Buffer.from(await r.arrayBuffer());
+  } catch { return res.status(502).end(); }
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const isPng = bytes.subarray(0, 4).toString('hex') === '89504e47';
+  const isWebp = bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+  if ((!isJpeg && !isPng && !isWebp) || bytes.length > 8_000_000) return res.status(404).end();
+  res.setHeader('Content-Type', isPng ? 'image/png' : isWebp ? 'image/webp' : 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+  res.end(bytes);
+}));
+
 const FEED_CONDITION: Record<string, string> = { 'БУ': 'Б/У с разбора', 'Б/У': 'Б/У с разбора', 'Контракт': 'Б/у (Контрактный)', 'Новый': 'Новый' };
 
 app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
@@ -4095,6 +4122,7 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
   const offset = Math.max(0, Math.floor(Number(req.body?.offset) || 0));
   const limit = Math.min(15, Math.max(1, Math.floor(Number(req.body?.limit) || 8)));
   const onlyCount = req.body?.dryRun === true;
+  const proxyPhotos = req.body?.photoMode === 'proxy';
 
   let items: Record<string, string>[];
   try { items = await loadFeed(feed.toString()); } catch (err: any) { return res.status(502).json({ success: false, error: err?.message || 'Не удалось открыть файл' }); }
@@ -4132,7 +4160,10 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
     const prev = bySku.get(sku);
     try {
       let images: string[] = prev?.images || [];
-      if (!images.length) {
+      if (proxyPhotos) {
+        images = (x['Фото'] || '').split(',').map((u2) => proxyPhotoUrl(u2.trim())).filter(Boolean).slice(0, 8);
+        photos += images.length;
+      } else if (!images.length) {
         const urls = (x['Фото'] || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 8);
         const copied: string[] = [];
         for (let k = 0; k < urls.length; k += 8) {
