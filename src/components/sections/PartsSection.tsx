@@ -21,6 +21,7 @@ import { ModelPartsTree } from './ModelPartsTree';
 import { useParts } from '../../api/parts';
 import { decodeVin, type VinInfo } from '../../utils/vin';
 import { isDemoListing, DEMO_NOTICE, isVip } from '../../utils/demo';
+import { showcaseOrder } from '../../utils/showcase';
 import { PhotoPartButton } from '../catalog/PhotoPartButton';
 import { VerifiedSellerBadge, OfficialCompanyBadge } from '../common/VerifiedSellerBadge';
 import { findCatalogVehicles, getCatalogStatus, looksLikeFrame, type CatalogVehicle } from '../../api/catalog';
@@ -201,7 +202,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
   const partNotes = usePartNotes();
   const [priceMin, setPriceMin] = useState<string>('');
   const [priceMax, setPriceMax] = useState<string>('');
-  const [sortBy, setSortBy] = useState<'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'popular'>('newest');
+  const [sortBy, setSortBy] = useState<'showcase' | 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'popular'>('showcase');
   const [onlyInStock, setOnlyInStock] = useState<boolean>(false);
   const [onlyWithVideo, setOnlyWithVideo] = useState<boolean>(false);
   const [onlyVerified, setOnlyVerified] = useState<boolean>(false);
@@ -739,7 +740,8 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
       return (b.createdAt || '').localeCompare(a.createdAt || '');
     });
 
-    return result;
+    // The front of the catalog is mixed; search results stay newest first
+    return sortBy === 'showcase' && !q ? showcaseOrder(result) : result;
   }, [
     partsList,
     searchQuery,
@@ -916,7 +918,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
     setSelectedOriginalType('Все');
     setPriceMin('');
     setPriceMax('');
-    setSortBy('newest');
+    setSortBy('showcase');
     setOnlyInStock(false);
     setOnlyWithVideo(false);
     setOnlyVerified(false);
@@ -1488,6 +1490,7 @@ export const PartsSection: React.FC<PartsSectionProps> = ({
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="bg-neutral-950 border border-neutral-700 rounded-lg px-2.5 py-1 text-xs text-white cursor-pointer font-medium"
               >
+                <option value="showcase">{isKg ? 'Ар кандай тетиктер' : 'Разные товары'}</option>
                 <option value="newest">{isKg ? 'Алгач жаңылары' : 'Сначала новые'}</option>
                 <option value="relevance">{isKg ? 'Дал келүүсү боюнча' : 'По релевантности'}</option>
                 <option value="price_asc">{isKg ? 'Алгач арзандары' : 'Сначала дешевые'}</option>
