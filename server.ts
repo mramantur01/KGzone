@@ -945,6 +945,7 @@ async function sweepCatalog(parts: any[]) {
   const groups = new Map<string, any[]>();
   for (const x of parts) {
     if (!x.ownerId || !isLive(x) || normOem(x.partNumber).length < 4) continue;
+    if (x.importedFrom === 'bazon' && x.sku) continue;
     const k = dupKey(x);
     groups.set(k, [...(groups.get(k) || []), x]);
   }
@@ -4159,6 +4160,20 @@ app.get('/api/feed-img', asyncRoute(async (req: Request, res: Response) => {
   res.end(bytes);
 }));
 
+/** Copies the part's photos that are still on the seller's server into our storage */
+async function copyPartPhotos(part: any) {
+  const proxied = `${SITE_URL}/api/feed-img?p=`;
+  let moved = 0, failed = 0;
+  const images: string[] = await Promise.all(part.images.map(async (u: string) => {
+    if (!u.startsWith(proxied)) return u;
+    const copy = await copyFeedPhoto(FEED_PHOTO_BASE + decodeURIComponent(u.slice(proxied.length))).catch(() => '');
+    if (copy) moved++; else failed++;
+    return copy || u;
+  }));
+  if (moved) await updateRecord('parts', part.id, { images, image: images[0] });
+  return { moved, failed };
+}
+
 // Moves seller photos that are still shown from the seller's server into our own storage, a portion at a time.
 // Owner only. `offset` skips parts whose photos could not be copied, so one bad photo does not stop the rest.
 app.post('/api/admin/move-photos', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
@@ -4173,14 +4188,9 @@ app.post('/api/admin/move-photos', requireAdminOnly, asyncRoute(async (req: Requ
   let moved = 0, failed = 0, failedParts = 0, done = 0;
   for (const part of waiting.slice(offset)) {
     if (moved + failed >= limit) break;
-    const images: string[] = await Promise.all(part.images.map(async (u: string) => {
-      if (!u.startsWith(proxied)) return u;
-      const copy = await copyFeedPhoto(FEED_PHOTO_BASE + decodeURIComponent(u.slice(proxied.length))).catch(() => '');
-      if (copy) moved++; else failed++;
-      return copy || u;
-    }));
-    await updateRecord('parts', part.id, { images, image: images[0] });
-    if (images.some((u) => u.startsWith(proxied))) failedParts++;
+    const got = await copyPartPhotos(part);
+    moved += got.moved; failed += got.failed;
+    if (got.failed) failedParts++;
     done++;
   }
   const nextOffset = offset + failedParts;
@@ -4188,6 +4198,38 @@ app.post('/api/admin/move-photos', requireAdminOnly, asyncRoute(async (req: Requ
 }));
 
 const FEED_CONDITION: Record<string, string> = { 'БУ': 'Б/У с разбора', 'Б/У': 'Б/У с разбора', 'Контракт': 'Б/у (Контрактный)', 'Новый': 'Новый' };
+
+// Brand spelling: the most common one in the file wins (KIA / Kia -> Kia)
+function brandSpelling(items: Record<string, string>[]) {
+  const spell = new Map<string, Map<string, number>>();
+  for (const x of items) { const b = (x['Марка'] || '').trim(); if (b) { const m = spell.get(b.toLowerCase()) || new Map(); m.set(b, (m.get(b) || 0) + 1); spell.set(b.toLowerCase(), m); } }
+  return (b: string) => { const m = spell.get(b.trim().toLowerCase()); return m ? [...m.entries()].sort((a, c) => c[1] - a[1])[0][0] : b.trim(); };
+}
+
+interface FeedShop { sku: string; images: string[]; brand: string; storeName: string; market: string; storeLocation?: string; directionsGuide?: string; city: string; phone: string }
+
+/** One row of a Bazon file -> a part of that shop */
+function feedPart(x: Record<string, string>, shop: FeedShop): any {
+  const { brand } = shop;
+  const model = (x['Модель'] || '').trim();
+  const side = /^лев/i.test(x['Лев/Прав'] || '') ? 'left' : /^прав/i.test(x['Лев/Прав'] || '') ? 'right' : undefined;
+  const axle = /^перед/i.test(x['Перед/Зад'] || '') ? 'front' : /^зад/i.test(x['Перед/Зад'] || '') ? 'rear' : undefined;
+  const name = (x['Наименование'] || '').trim();
+  const title = [name, axle === 'front' ? 'передний' : axle === 'rear' ? 'задний' : '', side === 'left' ? 'левый' : side === 'right' ? 'правый' : '', brand, model, (x['Год'] || '').trim()]
+    .filter(Boolean).join(' ');
+  const note = (x['Комментарий'] || '').replace(/\\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const engine = (x['Двигатель'] || '').trim();
+  return sanitizePart({
+    title, category: feedCategory(name), brand, model, generation: (x['Год'] || '').trim(), bodyCode: (x['Кузов'] || '').trim(),
+    partNumber: (x['Номер'] || '').trim(), priceKgs: Math.round(Number(String(x['Цена'] || '0').replace(/\s/g, '').replace(',', '.')) || 0),
+    condition: FEED_CONDITION[(x['Новый/БУ'] || '').trim()] || 'Б/У с разбора',
+    stockCount: /налич/i.test(x['Статус'] || '') ? 1 : 0,
+    images: shop.images, sku: shop.sku, side, axle, manufacturer: (x['Производитель'] || '').trim(),
+    description: [engine ? `Двигатель: ${engine}` : '', (x['Цвет'] || '').trim() ? `Цвет: ${(x['Цвет'] || '').trim()}` : '', note].filter(Boolean).join('\n'),
+    sellerType: 'individual', storeName: shop.storeName, market: shop.market,
+    storeLocation: shop.storeLocation, directionsGuide: shop.directionsGuide, storeCity: shop.city, city: shop.city, sellerPhone: `+${shop.phone}`, sellerWhatsapp: shop.phone,
+  });
+}
 
 app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Request, res: Response) => {
   let feed: URL | null = null;
@@ -4226,9 +4268,7 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
   }
 
   // Brand spelling: the most common one in the file wins (KIA / Kia -> Kia)
-  const spell = new Map<string, Map<string, number>>();
-  for (const x of items) { const b = (x['Марка'] || '').trim(); if (b) { const m = spell.get(b.toLowerCase()) || new Map(); m.set(b, (m.get(b) || 0) + 1); spell.set(b.toLowerCase(), m); } }
-  const brandOf = (b: string) => { const m = spell.get(b.trim().toLowerCase()); return m ? [...m.entries()].sort((a, c) => c[1] - a[1])[0][0] : b.trim(); };
+  const brandOf = brandSpelling(items);
 
   const existing = (await listRecords<any>('parts')).filter((p) => p.ownerId === seller!.id);
   const bySku = new Map<string, any>(existing.filter((p) => p.sku).map((p) => [p.sku, p]));
@@ -4256,24 +4296,9 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
         }
         images = copied; photos += copied.length;
       }
-      const brand = brandOf(x['Марка'] || '');
-      const model = (x['Модель'] || '').trim();
-      const side = /^лев/i.test(x['Лев/Прав'] || '') ? 'left' : /^прав/i.test(x['Лев/Прав'] || '') ? 'right' : undefined;
-      const axle = /^перед/i.test(x['Перед/Зад'] || '') ? 'front' : /^зад/i.test(x['Перед/Зад'] || '') ? 'rear' : undefined;
-      const name = (x['Наименование'] || '').trim();
-      const title = [name, axle === 'front' ? 'передний' : axle === 'rear' ? 'задний' : '', side === 'left' ? 'левый' : side === 'right' ? 'правый' : '', brand, model, (x['Год'] || '').trim()]
-        .filter(Boolean).join(' ');
-      const note = (x['Комментарий'] || '').replace(/\\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-      const engine = (x['Двигатель'] || '').trim();
-      const part: any = sanitizePart({
-        title, category: feedCategory(name), brand, model, generation: (x['Год'] || '').trim(), bodyCode: (x['Кузов'] || '').trim(),
-        partNumber: (x['Номер'] || '').trim(), priceKgs: Math.round(Number(String(x['Цена'] || '0').replace(/\s/g, '').replace(',', '.')) || 0),
-        condition: FEED_CONDITION[(x['Новый/БУ'] || '').trim()] || 'Б/У с разбора',
-        stockCount: /налич/i.test(x['Статус'] || '') ? 1 : 0,
-        images, sku, side, axle, manufacturer: (x['Производитель'] || '').trim(),
-        description: [engine ? `Двигатель: ${engine}` : '', (x['Цвет'] || '').trim() ? `Цвет: ${(x['Цвет'] || '').trim()}` : '', note].filter(Boolean).join('\n'),
-        sellerType: 'individual', storeName: shopName, market: str(req.body?.market, 80) || shopName,
-        storeLocation: storeLocation || prev?.storeLocation, directionsGuide: directionsGuide || prev?.directionsGuide, storeCity: city, city, sellerPhone: `+${phone}`, sellerWhatsapp: phone,
+      const part: any = feedPart(x, {
+        sku, images, brand: brandOf(x['Марка'] || ''), storeName: shopName, market: str(req.body?.market, 80) || shopName,
+        storeLocation: storeLocation || prev?.storeLocation, directionsGuide: directionsGuide || prev?.directionsGuide, city, phone,
       });
       // Price 0 is allowed here: it is shown as "Цена по запросу". The OEM number may be empty.
       if (!part.title || !part.brand) { errors.push({ row: offset + i + 2, error: 'Нет названия или марки' }); continue; }
@@ -4292,6 +4317,58 @@ app.post('/api/admin/import-feed', requireAdminOnly, asyncRoute(async (req: Requ
   const next = offset + batch.length < items.length ? offset + batch.length : null;
   if (next === null) await audit((req as any).actor, 'import-feed', seller.id, { total: items.length, shop: shopName });
   res.json({ success: true, sellerId: seller.id, sellerCreated, total: items.length, offset, next, created, updated, photos, photoFails, errors });
+}));
+
+// Every night the seller's file is read and ONLY goods that are new are added (the seller agreed).
+// Nothing that is already on the site is changed or removed, and a part the owner deleted is not brought back.
+const BAZON_FEED_URL = process.env.BAZON_FEED_URL || 'https://baz-on.ru/export/c5164/c6831/kapot-westockkg-parts.csv';
+async function syncBazonNew(deadline: number) {
+  const imported = (await listRecords<any>('parts')).filter((p) => p.importedFrom === 'bazon');
+  // The shop and its address are taken from the goods already imported
+  const last = imported.reduce((a, b) => (!a || String(b.createdAt) > String(a.createdAt) ? b : a), null as any);
+  if (!last) return { added: 0, left: 0, photos: 0 };
+  const items = await loadFeed(BAZON_FEED_URL);
+  const brandOf = brandSpelling(items);
+  const seen = new Set([...((await kvGet<string[]>('bazon:seen')) || []), ...imported.map((p) => p.sku)]);
+  const fresh = items.map((x) => ({ x, sku: `bz-${str(x['Артикул'], 50)}` })).filter(({ sku }) => sku !== 'bz-' && !seen.has(sku));
+
+  const added: any[] = [];
+  let left = 0;
+  for (const { x, sku } of fresh) {
+    if (Date.now() > deadline - 60_000) { left++; continue; } // the rest comes next night
+    const sources = (x['Фото'] || '').split(',').map((u) => u.trim()).filter(Boolean).slice(0, 8);
+    const images = (await Promise.all(sources.map(async (src) => (await knownFeedCopy(src)) || proxyPhotoUrl(src)))).filter(Boolean);
+    const part = feedPart(x, {
+      sku, images, brand: brandOf(x['Марка'] || ''), storeName: last.storeName, market: last.market,
+      storeLocation: last.storeLocation, directionsGuide: last.directionsGuide, city: last.storeCity || last.city || 'Бишкек',
+      phone: String(last.sellerPhone || '').replace(/\D/g, ''),
+    });
+    if (!part.title || !part.brand) continue;
+    const record = { id: `part-${randomUUID()}`, ...part, ownerId: last.ownerId, createdAt: new Date().toISOString(), moderation: autoPublished(), importedFrom: 'bazon' };
+    await insertRecord('parts', record);
+    seen.add(sku);
+    added.push(record);
+  }
+  await kvSet('bazon:seen', [...seen]);
+  if (added.length) await notifyWatchers(added);
+
+  // Photos of the new goods (and any left from earlier nights) go into our storage while there is time
+  let photos = 0;
+  if (r2Ready()) {
+    const waiting = (await listRecords<any>('parts')).filter((p) => p.importedFrom === 'bazon' && (p.images || []).some((u: string) => u.startsWith(`${SITE_URL}/api/feed-img?p=`)));
+    for (let i = 0; i < waiting.length && Date.now() < deadline; i += 3) {
+      photos += (await Promise.all(waiting.slice(i, i + 3).map(copyPartPhotos))).reduce((n, r) => n + r.moved, 0);
+    }
+  }
+  if (added.length) await notifyAdmin(`📦 Из файла продавца добавлено новых товаров: ${added.length}${left ? `. Ещё ${left} добавятся следующей ночью` : ''}`);
+  return { added: added.length, left, photos };
+}
+
+app.get('/api/cron/bazon', asyncRoute(async (req: Request, res: Response) => {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.get('authorization') !== `Bearer ${secret}`) return res.status(401).json({ success: false });
+  if (tooMany('cron:bazon', 2, 60 * 60_000)) return res.status(429).json({ success: false });
+  res.json({ success: true, ...(await syncBazonNew(Date.now() + 240_000)) });
 }));
 
 const csvCell = (v: unknown) => {

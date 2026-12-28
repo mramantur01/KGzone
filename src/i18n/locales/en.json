@@ -5197,5 +5197,7 @@
  "Загружаем ещё…": "Loading more…",
  "Предыдущее фото": "Previous photo",
  "Следующее фото": "Next photo",
- "Разные товары": "Mixed"
+ "Разные товары": "Mixed",
+ "📦 Из файла продавца добавлено новых товаров: {}{}": "📦 New goods added from the seller's file: {}{}",
+ ". Ещё {} добавятся следующей ночью": ". {} more will be added next night"
 }
