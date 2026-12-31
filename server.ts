@@ -5022,7 +5022,7 @@ const KY_LABELS: [RegExp, string][] = [
   [/>Автозапчасти</g, '>Автотетиктер<'], [/>Автомобили</g, '>Унаалар<'], [/<h2>Категории<\/h2>/g, '<h2>Категориялар</h2>'],
   [/<h2>Запчасти по маркам<\/h2>/g, '<h2>Маркалар боюнча тетиктер</h2>'], [/<h2>Свежие объявления<\/h2>/g, '<h2>Жаңы жарнамалар</h2>'],
   [/<h2>Объявления<\/h2>/g, '<h2>Жарнамалар</h2>'], [/<h2>Другие категории<\/h2>/g, '<h2>Башка категориялар</h2>'],
-  [/<b>Цена:<\/b>/g, '<b>Баасы:</b>'], [/<b>Состояние:<\/b>/g, '<b>Абалы:</b>'], [/<b>Подходит:<\/b>/g, '<b>Ылайыктуу:</b>'],
+  [/<b>Цена:<\/b>/g, '<b>Баасы:</b>'], [/Цена по запросу/g, 'Баасы суроо боюнча'], [/<b>Состояние:<\/b>/g, '<b>Абалы:</b>'], [/<b>Подходит:<\/b>/g, '<b>Ылайыктуу:</b>'],
   [/<b>Продавец:<\/b>/g, '<b>Сатуучу:</b>'], [/<b>Город:<\/b>/g, '<b>Шаар:</b>'], [/<b>Кросс-номера:<\/b>/g, '<b>Кросс-номерлер:</b>'],
   [/Объявлений: (\d+)\. Подберите деталь по модели, поколению или OEM-номеру\./g, 'Жарнамалар: $1. Тетикти модель, муун же OEM-номер боюнча тандаңыз.'],
   [/<p>Сейчас объявлений нет\.[^<]*<\/p>/g, '<p>Азырынча жарнамалар жок. Кийинчерээк кириңиз же өз жарнамаңызды бекер бериңиз.</p>'],
@@ -5049,10 +5049,12 @@ function kyVersion(page: SeoPage): SeoPage | null {
     h1 = name;
     title = `${name} — Бишкекте жана Кыргызстанда тетиктер`;
     description = `${name}: Кыргызстандагы сатуучулардан жаңы, колдонулган жана контракттык тетиктер. Баалары сом менен, сатуучу менен түз сүйлөшөсүз.`;
-  } else if (page.path.startsWith('/zapchast/') && (m = t.match(/^(.+) — ([\d\s\u00a0]+ сом)$/))) {
+  } else if (page.path.startsWith('/zapchast/') && (m = t.match(/^(.+) — ([\d\s\u00a0]+ сом|Цена по запросу)$/))) {
     h1 = m[1];
-    title = `${m[1]} — ${m[2]}, сатылат`;
-    description = `${m[1]} сатылат. Баасы ${m[2]}. Сатуучу менен KGzone аркылуу түз байланышыңыз.`;
+    // most imported goods have no price yet: they need a Kyrgyz version too, the sitemap lists it
+    const priced = m[2] !== 'Цена по запросу';
+    title = priced ? `${m[1]} — ${m[2]}, сатылат` : `${m[1]} сатылат — баасы суроо боюнча`;
+    description = `${m[1]} сатылат. ${priced ? `Баасы ${m[2]}` : 'Баасын сатуучудан сураңыз'}. Сатуучу менен KGzone аркылуу түз байланышыңыз.`;
   } else if (page.path === '/avto') {
     h1 = 'Кыргызстанда унаа сатуу';
     title = 'Кыргызстанда унаа сатуу';
@@ -6415,7 +6417,7 @@ app.get('/api/admin/weekly-report', requirePerm('stats'), asyncRoute(async (req:
   res.json({ success: true, text });
 }));
 
-app.get('/api/admin/stats', requirePerm('stats'), asyncRoute(async (_req: Request, res: Response) => {
+app.get('/api/admin/stats', requirePerm('stats'), asyncRoute(async (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   const DAYS = 14;
   const days = Array.from({ length: DAYS }, (_, i) => dayKey(new Date(Date.now() - (DAYS - 1 - i) * 86400_000)));
@@ -6433,9 +6435,23 @@ app.get('/api/admin/stats', requirePerm('stats'), asyncRoute(async (_req: Reques
   };
   const sellerIds = new Set([...parts, ...cars].map((l) => l.ownerId).filter(Boolean));
   const weekAgo = new Date(Date.now() - 7 * 86400_000).toISOString();
+  // Orders carry buyers' names: only for those who may see orders
+  let orders: unknown;
+  if (actorPerms((req as any).actor).includes('orders')) {
+    const real = (await listRecords<OrderRecord>('orders')).filter((o) => !SEED_ORDER_IDS.has(o.id) && o.source !== 'offline')
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const age = (o: OrderRecord) => (Date.now() - Date.parse(o.createdAt)) / 86400_000;
+    orders = {
+      week: real.filter((o) => age(o) < 7).length,
+      before: real.filter((o) => age(o) >= 7 && age(o) < 14).length,
+      recent: real.slice(0, 5).map((o) => ({ id: o.id, title: o.partTitle, customer: o.customerName, status: o.status })),
+    };
+  }
   res.json({
     success: true,
     days,
+    orders,
+    topViewed: parts.filter((p) => isPublicPart(p) && p.views > 0).sort((a, b) => b.views - a.views).slice(0, 5).map((p) => ({ id: p.id, title: p.title, views: p.views })),
     sources: VISIT_SOURCES.map((id) => ({ id, count: counters.reduce((n, c) => n + (Number(c[`src_${id}`]) || 0), 0) })).filter((x) => x.count).sort((a, b) => b.count - a.count),
     series: {
       visits: counters.map((c) => Number(c.visits) || 0),

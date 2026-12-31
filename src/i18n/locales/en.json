@@ -5199,5 +5199,22 @@
  "Следующее фото": "Next photo",
  "Разные товары": "Mixed",
  "📦 Из файла продавца добавлено новых товаров: {}{}": "📦 New goods added from the seller's file: {}{}",
- ". Ещё {} добавятся следующей ночью": ". {} more will be added next night"
+ ". Ещё {} добавятся следующей ночью": ". {} more will be added next night",
+ "Выберите вкладку в меню.": "Choose a section in the menu.",
+ "за неделю:": "this week:",
+ "% за неделю": "% this week",
+ "Посетители за неделю": "Visitors this week",
+ "Заказы за неделю": "Orders this week",
+ "новых людей за неделю:": "new people this week:",
+ "добавлено за неделю:": "added this week:",
+ "Посетители за 2 недели": "Visitors over 2 weeks",
+ "Чаще смотрят": "Most viewed",
+ "Пока нет просмотров": "No views yet",
+ "Последние заказы": "Latest orders",
+ "Заказов пока нет": "No orders yet",
+ "За неделю": "This week",
+ "Новых запчастей": "New parts",
+ "Новых людей": "New people",
+ "Новых переписок": "New chats",
+ "пока не с чем сравнить": "nothing to compare yet"
 }

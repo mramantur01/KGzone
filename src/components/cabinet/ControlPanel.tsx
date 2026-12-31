@@ -4,6 +4,7 @@ import { WorkshopsPanel } from './WorkshopsPanel';
 import { call } from '../../api/admin';
 import type { StaffPerm } from '../../api/staffPerms';
 import { SiteStatsCard } from './SiteStatsCard';
+import { DashboardDark } from './DashboardDark';
 import { BannerSlidesPanel } from './BannerSlidesPanel';
 import { AdRequestsPanel } from './AdRequestsPanel';
 import { WeeklyReportCard, TelegramBotCard, ChannelCard, ImportForSellerCard, BackupCard } from './AdminToolsPanel';
@@ -75,36 +76,10 @@ export const ControlPanel: React.FC<{ perms: StaffPerm[]; currentUserId: string;
         </button>
       </div>
 
-      {/* What needs attention */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200">
-        <div className="flex items-center justify-between mb-3">
-          <div className="font-black text-slate-900">Что требует внимания</div>
-          {counts && total === 0 && <div className="text-sm font-bold text-emerald-700 flex items-center gap-1"><CheckCircle2 size={16} />Всё в порядке ✅</div>}
-          {counts && total > 0 && <div className="text-xs font-bold text-[#C8102E]">Всего дел: {total}</div>}
-        </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {!counts && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[86px] rounded-xl bg-slate-100 animate-pulse" />)}
-          {tiles.map((t) => {
-            const n = counts![t.key] || 0;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => open(t.tab, t.anchor)}
-                className={`text-left p-3 rounded-xl border-2 transition-colors cursor-pointer ${n > 0 ? 'bg-red-50 border-[#C8102E]/40 hover:border-[#C8102E]' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}`}
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600"><span className="text-base">{t.icon}</span>{t.label}</div>
-                <div className={`mt-1 text-2xl font-black ${n > 0 ? 'text-[#C8102E]' : 'text-slate-400'}`}>{n}</div>
-                <div className="text-[11px] text-slate-500">{t.unit}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="sticky top-[64px] z-20 -mx-1 px-1 py-1 bg-slate-50/95 backdrop-blur">
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="tablist">
+      <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[180px_minmax(0,1fr)] gap-3 items-start">
+      {/* Menu: on the left on a computer, a row on a phone */}
+      <div className="sticky top-[64px] md:top-[80px] z-20 rounded-2xl p-2" style={{ background: '#0f1216' }}>
+        <div className="flex md:flex-col gap-1 overflow-x-auto" role="tablist">
           {tabs.map((t) => {
             const b = t.id === 'overview' ? 0 : badge(t.id);
             return (
@@ -114,19 +89,55 @@ export const ControlPanel: React.FC<{ perms: StaffPerm[]; currentUserId: string;
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => open(t.id)}
-                className={`shrink-0 px-3.5 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${tab === t.id ? 'bg-[#C8102E] text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}`}
+                className="shrink-0 md:w-full px-3 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap text-left"
+                style={{ background: tab === t.id ? '#2563eb' : 'transparent', color: tab === t.id ? '#ffffff' : '#c3cbd6' }}
               >
-                <t.icon size={15} />{t.label}
-                {b > 0 && <span className={`px-1.5 rounded-full text-[11px] ${tab === t.id ? 'bg-white text-[#C8102E]' : 'bg-[#C8102E] text-white'}`}>{b}</span>}
+                <t.icon size={15} className="shrink-0" />{t.label}
+                {b > 0 && <span className="md:ml-auto px-1.5 rounded-full text-[11px]" style={{ background: '#C8102E', color: '#ffffff' }}>{b}</span>}
               </button>
             );
           })}
         </div>
       </div>
 
+      <div className="min-w-0 space-y-4">
+      {tab === 'overview' && (
+        <div className="space-y-2 rounded-2xl p-2" style={{ background: '#14171c' }}>
+      {/* What needs attention */}
+      <div className="p-3 rounded-xl" style={{ background: '#1d222a', color: '#eef1f5' }}>
+        <div className="flex items-center justify-between mb-3">
+          <div className="font-black">Что требует внимания</div>
+          {counts && total === 0 && <div className="text-sm font-bold flex items-center gap-1" style={{ color: '#4ade80' }}><CheckCircle2 size={16} />Всё в порядке ✅</div>}
+          {counts && total > 0 && <div className="text-xs font-bold" style={{ color: '#f87171' }}>Всего дел: {total}</div>}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          {!counts && Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-[86px] rounded-xl animate-pulse" style={{ background: '#2a313b' }} />)}
+          {tiles.map((t) => {
+            const n = counts![t.key] || 0;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => open(t.tab, t.anchor)}
+                className="text-left p-2.5 rounded-xl border cursor-pointer"
+                style={{ background: n > 0 ? '#3a1d22' : '#232a33', borderColor: n > 0 ? '#C8102E' : '#2e3641', color: '#eef1f5' }}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: '#c3cbd6' }}><span className="text-base">{t.icon}</span>{t.label}</div>
+                <div className="mt-1 text-xl font-black" style={{ color: n > 0 ? '#f87171' : '#9aa4b2' }}>{n}</div>
+                <div className="text-[11px]" style={{ color: '#9aa4b2' }}>{t.unit}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+          {has('stats') && <DashboardDark />}
+        </div>
+      )}
+
       {tab === 'overview' && (
         <div className="space-y-4">
-          {has('stats') ? <><WeeklyReportCard /><SiteStatsCard /></> : <p className="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-500">Выберите вкладку выше или нажмите на плитку с делами.</p>}
+          {has('stats') ? <><WeeklyReportCard /><SiteStatsCard /></> : <p className="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-500">Выберите вкладку в меню.</p>}
         </div>
       )}
       {tab === 'listings' && (
@@ -163,6 +174,8 @@ export const ControlPanel: React.FC<{ perms: StaffPerm[]; currentUserId: string;
           <BackupCard />
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 };
